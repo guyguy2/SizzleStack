@@ -1,0 +1,211 @@
+package com.happypuppy.sizzlestack.ui
+
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.graphics.g2d.BitmapFont
+import com.badlogic.gdx.graphics.g2d.GlyphLayout
+import com.badlogic.gdx.graphics.g2d.SpriteBatch
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+
+data class HitRect(
+    var x: Float = 0f,
+    var y: Float = 0f,
+    var w: Float = 0f,
+    var h: Float = 0f,
+) {
+    fun set(nx: Float, ny: Float, nw: Float, nh: Float): HitRect {
+        x = nx; y = ny; w = nw; h = nh
+        return this
+    }
+
+    fun contains(px: Float, py: Float): Boolean =
+        px >= x && px <= x + w && py >= y && py <= y + h
+}
+
+object GameUiPrimitives {
+    fun enableAlphaBlend() {
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    fun drawRoundedRectFilled(
+        shapes: ShapeRenderer,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+        radius: Float,
+        color: Color,
+    ) {
+        val r = radius.coerceAtMost(minOf(w, h) * 0.5f)
+        shapes.color = color
+        shapes.rect(x + r, y, w - 2f * r, h)
+        shapes.rect(x, y + r, r, h - 2f * r)
+        shapes.rect(x + w - r, y + r, r, h - 2f * r)
+        if (r > 0.5f) {
+            shapes.circle(x + r, y + r, r, 14)
+            shapes.circle(x + w - r, y + r, r, 14)
+            shapes.circle(x + r, y + h - r, r, 14)
+            shapes.circle(x + w - r, y + h - r, r, 14)
+        }
+    }
+
+    fun drawButtonFilled(
+        shapes: ShapeRenderer,
+        rect: HitRect,
+        bg: Color,
+        border: Color? = null,
+        radius: Float = 12f,
+    ) {
+        if (border != null) {
+            drawRoundedRectFilled(shapes, rect.x - 1.5f, rect.y - 1.5f, rect.w + 3f, rect.h + 3f, radius + 1.5f, border)
+        }
+        drawRoundedRectFilled(shapes, rect.x, rect.y, rect.w, rect.h, radius, bg)
+    }
+
+    fun drawModalBackdropAndCard(
+        shapes: ShapeRenderer,
+        leftX: Float,
+        bottomY: Float,
+        worldW: Float,
+        worldH: Float,
+        card: HitRect,
+        accentBorder: Color = SizzleTheme.ACCENT_PRIMARY,
+    ) {
+        enableAlphaBlend()
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        shapes.color = SizzleTheme.SCRIM_MODAL
+        shapes.rect(leftX, bottomY, worldW, worldH)
+        drawRoundedRectFilled(shapes, card.x - 2f, card.y - 2f, card.w + 4f, card.h + 4f, 18f, accentBorder)
+        drawRoundedRectFilled(shapes, card.x, card.y, card.w, card.h, 16f, SizzleTheme.SURFACE_CARD)
+        shapes.end()
+    }
+
+    fun drawCenteredText(
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        text: String,
+        cx: Float,
+        cy: Float,
+        scale: Float = 1f,
+        color: Color = SizzleTheme.TEXT_PRIMARY,
+    ) {
+        font.data.setScale(scale)
+        font.color = color
+        layout.setText(font, text)
+        font.draw(batch, layout, cx - layout.width * 0.5f, cy + font.capHeight * 0.5f)
+    }
+
+    fun drawLeftText(
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        text: String,
+        leftX: Float,
+        cy: Float,
+        scale: Float = 1f,
+        color: Color = SizzleTheme.TEXT_PRIMARY,
+    ) {
+        font.data.setScale(scale)
+        font.color = color
+        layout.setText(font, text)
+        font.draw(batch, layout, leftX, cy + font.capHeight * 0.5f)
+    }
+
+    fun drawRightText(
+        batch: SpriteBatch,
+        font: BitmapFont,
+        layout: GlyphLayout,
+        text: String,
+        rightX: Float,
+        cy: Float,
+        scale: Float = 1f,
+        color: Color = SizzleTheme.TEXT_PRIMARY,
+    ) {
+        font.data.setScale(scale)
+        font.color = color
+        layout.setText(font, text)
+        font.draw(batch, layout, rightX - layout.width, cy + font.capHeight * 0.5f)
+    }
+
+    /** Geometric icons (Icons Over Text standard, crisp at any DPI, zero extra textures). */
+    fun drawPauseIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, color: Color) {
+        val barW = size * 0.24f
+        val barH = size * 0.72f
+        val gap = size * 0.16f
+        shapes.color = color
+        shapes.rect(cx - gap - barW, cy - barH * 0.5f, barW, barH)
+        shapes.rect(cx + gap, cy - barH * 0.5f, barW, barH)
+    }
+
+    fun drawPlayIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, color: Color) {
+        val half = size * 0.4f
+        shapes.color = color
+        shapes.triangle(cx - half * 0.75f, cy - half, cx - half * 0.75f, cy + half, cx + half, cy)
+    }
+
+    fun drawSpeakerIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, muted: Boolean, color: Color) {
+        shapes.color = color
+        val s = size * 0.45f
+        shapes.rect(cx - s * 0.85f, cy - s * 0.35f, s * 0.5f, s * 0.7f)
+        shapes.triangle(cx - s * 0.4f, cy - s * 0.35f, cx - s * 0.4f, cy + s * 0.35f, cx + s * 0.25f, cy + s * 0.8f)
+        shapes.triangle(cx - s * 0.4f, cy - s * 0.35f, cx + s * 0.25f, cy + s * 0.8f, cx + s * 0.25f, cy - s * 0.8f)
+        if (muted) {
+            shapes.color = SizzleTheme.ACCENT_DANGER
+            shapes.rectLine(cx + s * 0.4f, cy - s * 0.45f, cx + s * 1.0f, cy + s * 0.45f, 3f)
+            shapes.rectLine(cx + s * 0.4f, cy + s * 0.45f, cx + s * 1.0f, cy - s * 0.45f, 3f)
+        } else {
+            shapes.rectLine(cx + s * 0.55f, cy - s * 0.42f, cx + s * 0.85f, cy, 2.5f)
+            shapes.rectLine(cx + s * 0.85f, cy, cx + s * 0.55f, cy + s * 0.42f, 2.5f)
+        }
+    }
+
+    fun drawChefHatIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, color: Color) {
+        val r = size * 0.28f
+        shapes.color = color
+        shapes.rect(cx - r * 1.15f, cy - r * 1.1f, r * 2.3f, r * 0.85f)
+        shapes.circle(cx - r * 0.6f, cy + r * 0.1f, r * 0.75f, 10)
+        shapes.circle(cx, cy + r * 0.4f, r * 0.85f, 10)
+        shapes.circle(cx + r * 0.6f, cy + r * 0.1f, r * 0.75f, 10)
+    }
+
+    fun drawArrowIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, dir: Int, color: Color) {
+        // 0=UP, 1=DOWN, 2=LEFT, 3=RIGHT
+        val h = size * 0.42f
+        shapes.color = color
+        when (dir) {
+            0 -> shapes.triangle(cx - h, cy - h * 0.5f, cx + h, cy - h * 0.5f, cx, cy + h * 0.85f)
+            1 -> shapes.triangle(cx - h, cy + h * 0.5f, cx + h, cy + h * 0.5f, cx, cy - h * 0.85f)
+            2 -> shapes.triangle(cx + h * 0.5f, cy - h, cx + h * 0.5f, cy + h, cx - h * 0.85f, cy)
+            else -> shapes.triangle(cx - h * 0.5f, cy - h, cx - h * 0.5f, cy + h, cx + h * 0.85f, cy)
+        }
+    }
+
+    fun drawGearIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, color: Color) {
+        val outer = size * 0.46f
+        val inner = size * 0.26f
+        shapes.color = color
+        for (i in 0 until 6) {
+            val angle = i * 60f * (Math.PI.toFloat() / 180f)
+            val tx = cx + kotlin.math.cos(angle) * outer * 0.72f
+            val ty = cy + kotlin.math.sin(angle) * outer * 0.72f
+            shapes.circle(tx, ty, size * 0.14f, 8)
+        }
+        shapes.circle(cx, cy, inner * 1.15f, 12)
+        shapes.color = SizzleTheme.SURFACE_ELEVATED
+        shapes.circle(cx, cy, inner * 0.58f, 10)
+    }
+
+    fun drawRestartIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, color: Color) {
+        val r = size * 0.36f
+        shapes.color = color
+        shapes.circle(cx, cy, r, 14)
+        shapes.color = SizzleTheme.SURFACE_ELEVATED
+        shapes.circle(cx, cy, r * 0.62f, 12)
+        shapes.rect(cx - r * 0.15f, cy, r * 1.1f, r * 1.1f)
+        shapes.color = color
+        shapes.triangle(cx + r * 0.15f, cy + r * 0.9f, cx + r * 0.95f, cy + r * 0.35f, cx + r * 0.15f, cy + r * 0.2f)
+    }
+}

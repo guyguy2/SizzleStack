@@ -1,0 +1,13 @@
+Welcome to the Sunbeam Chrome Diner! Play as Chef Benny in Sizzle Stack, an original 16-bit arcade diner platformer built for crisp portrait play.
+
+Dash across riveted steel-teal catwalks, climb brass ladders, and stomp all 4 segments of stacked burger ingredients to drop them onto the serving plates below. Trigger huge cascading drops, squash rogue diner snacks, and earn massive ride-down bonuses by dropping ingredients while enemies stand on top!
+
+Features:
+- 8 handcrafted original stages looping across escalating Shifts (Morning Grill to The Grand Stack)
+- 4 distinct rogue food villains: Salty Pretzel (Chaser), Grumpy Chili (Ambusher), Cranky Onion (Flanker), and Spicy Mustard (Patrol)
+- Cayenne Spice Puff stun ability with refillable bonus pickups (Cherry Milkshake, Golden Fries, Sundae Boat, Diner Pie Slice)
+- Dual game modes: DELUXE (generous ladder snap, corner-turn assist, combo badges, door telegraphs) and CLASSIC
+- Portrait layout with dedicated bottom control deck (D-Pad or Thumbstick, Left/Right Handedness swap, zero thumb occlusion)
+- 4 cosmetic apron colorways: Benny, Rosie, Gus, and Mina
+- Reduced Motion toggle, synthesized arcade SFX, and toggleable swing-chiptune music
+- 100% offline-first: zero internet permission, zero ads, zero tracking
