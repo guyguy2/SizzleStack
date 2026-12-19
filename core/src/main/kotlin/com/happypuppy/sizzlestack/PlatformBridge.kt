@@ -19,7 +19,7 @@ class PlatformBridge(
     val appVersionName: String = "1.0.0",
     val appVersionCode: Int = 1,
     val rateAppSubtitle: String = "Rate on Google Play",
-    val privacyPolicyUrl: String = "https://happypuppyapps.com/sizzle-stack/privacy.html",
+    val privacyPolicyUrl: String = "https://guyguy2.github.io/SizzleStack/privacy.html",
     val onRateApp: () -> Unit = {},
     val onOpenPrivacyPolicy: () -> Unit = {},
     val onFirstFrameRendered: () -> Unit = {},

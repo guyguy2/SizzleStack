@@ -1,13 +1,23 @@
-Welcome to the Sunbeam Chrome Diner! Play as Chef Benny in Sizzle Stack, an original 16-bit arcade diner platformer built for crisp portrait play.
+Welcome to the Sunbeam Chrome Diner! Play as Chef Benny in Sizzle Stack, an original 16-bit arcade diner platformer built for crisp portrait play - completely offline and ad-free.
 
 Dash across riveted steel-teal catwalks, climb brass ladders, and stomp all 4 segments of stacked burger ingredients to drop them onto the serving plates below. Trigger huge cascading drops, squash rogue diner snacks, and earn massive ride-down bonuses by dropping ingredients while enemies stand on top!
 
-Features:
-- 8 handcrafted original stages looping across escalating Shifts (Morning Grill to The Grand Stack)
-- 4 distinct rogue food villains: Salty Pretzel (Chaser), Grumpy Chili (Ambusher), Cranky Onion (Flanker), and Spicy Mustard (Patrol)
-- Cayenne Spice Puff stun ability with refillable bonus pickups (Cherry Milkshake, Golden Fries, Sundae Boat, Diner Pie Slice)
-- Dual game modes: DELUXE (generous ladder snap, corner-turn assist, combo badges, door telegraphs) and CLASSIC
-- Portrait layout with dedicated bottom control deck (D-Pad or Thumbstick, Left/Right Handedness swap, zero thumb occlusion)
-- 4 cosmetic apron colorways: Benny, Rosie, Gus, and Mina
-- Reduced Motion toggle, synthesized arcade SFX, and toggleable swing-chiptune music
-- 100% offline-first: zero internet permission, zero ads, zero tracking
+KEY FEATURES
+- 8 handcrafted stages: Loop across escalating Shifts from Morning Grill to The Grand Stack.
+- 4 distinct food villains: Outsmart Salty Pretzel (Chaser), Grumpy Chili (Ambusher), Cranky Onion (Flanker), and Spicy Mustard (Patrol).
+- Cascades and ride-downs: Stomp all 4 ingredient segments for multi-tier drops, direct crushes, and 1-4 enemy ride-down bonus multipliers.
+- Cayenne Spice Puff: Stun cornered villains and collect refillable bonus pickups including Cherry Milkshake, Golden Fries, Sundae Boat, and Diner Pie Slice.
+
+GAME MODES
+- DELUXE mode: Generous ladder snap, corner-turn assist, combo badges, and spawn door telegraphs for smooth modern play.
+- CLASSIC mode: Tight old-school arcade rules for high-score purists.
+
+CONTROLS & ACCESSIBILITY
+- Dedicated portrait deck: D-Pad or Thumbstick with Left/Right Handedness swap and zero thumb occlusion.
+- 4 apron colorways: Switch between Benny, Rosie, Gus, and Mina.
+- Comfort and audio: Reduced Motion toggle, synthesized arcade SFX, haptics, and toggleable swing-chiptune music.
+
+100% OFFLINE & AD-FREE
+Zero ads, zero accounts, zero tracking, and zero internet permission required. Everything stays privately on your device.
+
+Source code & feedback: https://github.com/guyguy2/SizzleStack
