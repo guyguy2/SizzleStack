@@ -20,3 +20,6 @@ JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradle
 - Target `-s emulator-5564` (`Pixel_10`, `emu64a16k`); use `-read-only` on parallel ports if `5564` is busy.
 - Verify `lib/arm64-v8a/*.so` 16 KB ELF alignment via `llvm-objdump -p` and `BUNDLE-METADATA/com.android.tools/r8.json` `< 15%` `noOptimizationPercentage` and `noShrinkingPercentage`.
 - Re-enable `GL_BLEND` after `SpriteBatch.end()` before blended `ShapeRenderer` draws; dispose every GPU/audio asset in `dispose()`.
+
+## Agent Execution
+Follow [../AGENTS.md](../AGENTS.md) (`games/AGENTS.md`) Section 6 for subagents, Rex panes, one-at-a-time prompting, and UI icon-over-text rules.
