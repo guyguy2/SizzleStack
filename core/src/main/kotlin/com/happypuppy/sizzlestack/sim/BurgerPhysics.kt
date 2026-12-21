@@ -92,7 +92,7 @@ object BurgerPhysics {
                 e.onLadder = null
                 ing.riderIds.add(e.id)
                 ing.ridersCount++
-                ing.extraDropFloors++
+                ing.extraDropFloors += 2
             }
         }
     }
@@ -155,9 +155,9 @@ object BurgerPhysics {
                 }
             }
 
-            // Check plate bay landing first.
+            // Check plate bay landing first (wait for any falling piece below in the same column to plate first).
             val plateY = nextPlateStackY(ingredients, ing.column)
-            if (ing.y <= plateY) {
+            if (ing.y <= plateY && !hasFallingIngredientBelow(ingredients, ing)) {
                 ing.y = plateY
                 ing.vy = 0f
                 ing.state = IngredientState.PLATED
@@ -185,6 +185,14 @@ object BurgerPhysics {
                     )
                 }
                 continue
+            } else if (ing.y <= plateY) {
+                ing.y = plateY + SizzleConstants.PLATE_STACK_STEP
+                for (rIdx in ing.riderIds.indices) {
+                    val rider = findEnemyById(enemies, ing.riderIds[rIdx]) ?: continue
+                    if (rider.state == EnemyState.RIDING) {
+                        rider.y = ing.y + 10f
+                    }
+                }
             }
 
             // Check passing a lower resting ingredient or catwalk floor.
@@ -195,32 +203,69 @@ object BurgerPhysics {
                 if (blockingIng != null) {
                     // Always dislodge lower ingredient into a cascading drop!
                     detachIngredient(blockingIng, enemies, cascadeTriggered = true, events = events)
-                    if (ing.extraDropFloors > 0) {
-                        ing.extraDropFloors--
-                        ing.floorIndex = targetFloor
-                        // Keep plunging! (3+ riders plunges all the way to plate!)
-                        if (ing.ridersCount >= 3) {
-                            ing.extraDropFloors = ing.extraDropFloors.coerceAtLeast(stage.floorYs.size)
-                        }
-                    } else {
-                        landOnFloor(ing, targetFloor, floorY, enemies, mode, events, onScore, onEnemyEliminated)
-                        landedOrDroppedEvents++
+                }
+                if (ing.extraDropFloors > 0) {
+                    ing.extraDropFloors--
+                    ing.floorIndex = targetFloor
+                    // Keep lower cascaded pieces ahead of and strictly below this plunging piece.
+                    if (blockingIng != null) {
+                        blockingIng.extraDropFloors = maxOf(blockingIng.extraDropFloors, ing.extraDropFloors + 1)
+                        blockingIng.vy = minOf(blockingIng.vy, ing.vy)
+                        blockingIng.y = minOf(blockingIng.y, ing.y - SizzleConstants.PLATE_STACK_STEP)
                     }
                 } else {
-                    if (ing.extraDropFloors > 0) {
-                        ing.extraDropFloors--
-                        ing.floorIndex = targetFloor
-                        if (ing.ridersCount >= 3) {
-                            ing.extraDropFloors = ing.extraDropFloors.coerceAtLeast(stage.floorYs.size)
+                    landOnFloor(ing, targetFloor, floorY, enemies, mode, events, onScore, onEnemyEliminated)
+                    landedOrDroppedEvents++
+                }
+            }
+        }
+        enforceFallingColumnOrder(ingredients, enemies)
+        return landedOrDroppedEvents
+    }
+
+    private fun enforceFallingColumnOrder(
+        ingredients: List<IngredientEntity>,
+        enemies: List<EnemyEntity>,
+    ) {
+        for (i in ingredients.indices) {
+            val upper = ingredients[i]
+            if (upper.state != IngredientState.FALLING) continue
+            for (j in ingredients.indices) {
+                if (i == j) continue
+                val lower = ingredients[j]
+                if (lower.state != IngredientState.FALLING) continue
+                if (lower.column != upper.column) continue
+                val isLower = lower.floorIndex < upper.floorIndex ||
+                    (lower.floorIndex == upper.floorIndex && lower.y < upper.y)
+                if (!isLower) continue
+                val minUpperY = lower.y + SizzleConstants.PLATE_STACK_STEP
+                if (upper.y < minUpperY) {
+                    upper.y = minUpperY
+                    upper.vy = maxOf(upper.vy, lower.vy)
+                    for (rIdx in upper.riderIds.indices) {
+                        val rider = findEnemyById(enemies, upper.riderIds[rIdx]) ?: continue
+                        if (rider.state == EnemyState.RIDING) {
+                            rider.y = upper.y + 10f
                         }
-                    } else {
-                        landOnFloor(ing, targetFloor, floorY, enemies, mode, events, onScore, onEnemyEliminated)
-                        landedOrDroppedEvents++
                     }
                 }
             }
         }
-        return landedOrDroppedEvents
+    }
+
+    private fun hasFallingIngredientBelow(
+        ingredients: List<IngredientEntity>,
+        ing: IngredientEntity,
+    ): Boolean {
+        for (i in ingredients.indices) {
+            val other = ingredients[i]
+            if (other.id == ing.id || other.column != ing.column) continue
+            if (other.state != IngredientState.FALLING) continue
+            if (other.floorIndex < ing.floorIndex || (other.floorIndex == ing.floorIndex && other.y < ing.y)) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun landOnFloor(
