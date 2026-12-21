@@ -212,7 +212,7 @@ class SizzleHudAndModals(
 
         GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
         GameUiPrimitives.drawButtonFilled(shapes, settingsGearBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
-        GameUiPrimitives.drawGearIcon(shapes, settingsGearBtn.x + 36f, settingsGearBtn.y + 26f, 24f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawGearIcon(shapes, settingsGearBtn.x + settingsGearBtn.w * 0.5f, settingsGearBtn.y + settingsGearBtn.h * 0.5f, 28f, SizzleTheme.TEXT_PRIMARY)
         shapes.end()
 
         batch.begin()
@@ -241,7 +241,6 @@ class SizzleHudAndModals(
 
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY", primaryBtn.x + 158f, primaryBtn.y + 32f, 0.92f, SizzleTheme.BG_CANVAS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, engine.settings.mode.name, secondaryBtn.x + 72f, secondaryBtn.y + 26f, 0.62f, SizzleTheme.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SET", settingsGearBtn.x + 86f, settingsGearBtn.y + 26f, 0.62f, SizzleTheme.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -271,7 +270,7 @@ class SizzleHudAndModals(
         GameUiPrimitives.drawRestartIcon(shapes, secondaryBtn.x + 36f, secondaryBtn.y + 27f, 22f, SizzleTheme.ACCENT_WARN)
 
         GameUiPrimitives.drawButtonFilled(shapes, settingsGearBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
-        GameUiPrimitives.drawGearIcon(shapes, settingsGearBtn.x + 36f, settingsGearBtn.y + 27f, 22f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawGearIcon(shapes, settingsGearBtn.x + settingsGearBtn.w * 0.5f, settingsGearBtn.y + settingsGearBtn.h * 0.5f, 28f, SizzleTheme.TEXT_PRIMARY)
 
         GameUiPrimitives.drawButtonFilled(shapes, tertiaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
         shapes.end()
@@ -281,7 +280,6 @@ class SizzleHudAndModals(
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${engine.score}   STAGE ${engine.stageNumber}", 270f, 582f, 0.58f, SizzleTheme.TEXT_SECONDARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", primaryBtn.x + 170f, primaryBtn.y + 29f, 0.80f, SizzleTheme.BG_CANVAS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRY", secondaryBtn.x + 88f, secondaryBtn.y + 27f, 0.60f, SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SET", settingsGearBtn.x + 88f, settingsGearBtn.y + 27f, 0.60f, SizzleTheme.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", 270f, tertiaryBtn.y + 26f, 0.64f, SizzleTheme.TEXT_SECONDARY)
         batch.end()
     }
@@ -370,9 +368,41 @@ class SizzleHudAndModals(
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modalCard, SizzleTheme.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         drawToggle(shapes, sfxToggleBtn, s.soundEnabled)
+        GameUiPrimitives.drawSpeakerIcon(
+            shapes,
+            sfxToggleBtn.x + sfxToggleBtn.w * 0.5f,
+            sfxToggleBtn.y + sfxToggleBtn.h * 0.5f,
+            34f,
+            !s.soundEnabled,
+            toggleColor(s.soundEnabled),
+        )
         drawToggle(shapes, bgmToggleBtn, s.musicEnabled)
+        GameUiPrimitives.drawMusicNoteIcon(
+            shapes,
+            bgmToggleBtn.x + bgmToggleBtn.w * 0.5f,
+            bgmToggleBtn.y + bgmToggleBtn.h * 0.5f,
+            34f,
+            !s.musicEnabled,
+            toggleColor(s.musicEnabled),
+        )
         drawToggle(shapes, hapToggleBtn, s.hapticsEnabled)
+        GameUiPrimitives.drawHapticsIcon(
+            shapes,
+            hapToggleBtn.x + hapToggleBtn.w * 0.5f,
+            hapToggleBtn.y + hapToggleBtn.h * 0.5f,
+            34f,
+            !s.hapticsEnabled,
+            toggleColor(s.hapticsEnabled),
+        )
         drawToggle(shapes, rmToggleBtn, s.reducedMotion)
+        GameUiPrimitives.drawMotionIcon(
+            shapes,
+            rmToggleBtn.x + 62f,
+            rmToggleBtn.y + rmToggleBtn.h * 0.5f,
+            28f,
+            s.reducedMotion,
+            toggleColor(s.reducedMotion),
+        )
         GameUiPrimitives.drawButtonFilled(shapes, modeBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, ctrlBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, handBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
@@ -385,10 +415,11 @@ class SizzleHudAndModals(
         batch.begin()
         GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", 270f, 774f, 0.96f, SizzleTheme.TEXT_PRIMARY)
 
-        drawToggleText(batch, font, layout, sfxToggleBtn, "SFX: ${if (s.soundEnabled) "ON" else "OFF"}", s.soundEnabled)
-        drawToggleText(batch, font, layout, bgmToggleBtn, "BGM: ${if (s.musicEnabled) "ON" else "OFF"}", s.musicEnabled)
-        drawToggleText(batch, font, layout, hapToggleBtn, "HAP: ${if (s.hapticsEnabled) "ON" else "OFF"}", s.hapticsEnabled)
-        drawToggleText(batch, font, layout, rmToggleBtn, "CALM: ${if (s.reducedMotion) "ON" else "OFF"}", s.reducedMotion)
+        GameUiPrimitives.drawCenteredText(
+            batch, font, layout, "CALM",
+            rmToggleBtn.x + 118f, rmToggleBtn.y + rmToggleBtn.h * 0.5f, 0.56f,
+            toggleColor(s.reducedMotion),
+        )
 
         drawSettingRow(batch, font, layout, modeBtn, "MODE", s.mode.name, SizzleTheme.ACCENT_WARN)
         drawSettingRow(batch, font, layout, ctrlBtn, "CONTROLS", if (s.controlLayout == ControlLayout.DPAD) "D-PAD" else "STICK", SizzleTheme.ACCENT_PRIMARY)
@@ -468,13 +499,8 @@ class SizzleHudAndModals(
         GameUiPrimitives.drawButtonFilled(shapes, rect, SizzleTheme.SURFACE_ELEVATED, border, 10f)
     }
 
-    private fun drawToggleText(batch: SpriteBatch, font: BitmapFont, layout: GlyphLayout, rect: HitRect, text: String, on: Boolean) {
-        GameUiPrimitives.drawCenteredText(
-            batch, font, layout, text,
-            rect.x + rect.w * 0.5f, rect.y + rect.h * 0.5f, 0.56f,
-            if (on) SizzleTheme.ACCENT_SUCCESS else SizzleTheme.TEXT_SECONDARY,
-        )
-    }
+    private fun toggleColor(on: Boolean): Color =
+        if (on) SizzleTheme.ACCENT_SUCCESS else SizzleTheme.TEXT_SECONDARY
 
     private fun drawSettingRow(
         batch: SpriteBatch,

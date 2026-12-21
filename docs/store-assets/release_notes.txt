@@ -1,1 +1,1 @@
-More forgiving ladder and floor alignment: enlarged the snap margin when turning up or down onto ladders and left or right off ladders onto floors in both Deluxe and Classic modes, while preventing snaps across broken floor gaps.
+Cleaner, more visual Settings and menus: replaced the abbreviated "SET" label on the Title and Pause screens with a centered gear icon, and switched the SFX, BGM, and HAP toggles in Settings to crisp speaker, music note, and vibrate icons (plus a motion icon paired with CALM).

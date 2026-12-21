@@ -162,6 +162,66 @@ object GameUiPrimitives {
         }
     }
 
+    fun drawMusicNoteIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, muted: Boolean, color: Color) {
+        val s = size * 0.45f
+        shapes.color = color
+        // Beamed eighth-note pair
+        shapes.circle(cx - s * 0.44f, cy - s * 0.48f, s * 0.28f, 12)
+        shapes.circle(cx + s * 0.34f, cy - s * 0.34f, s * 0.28f, 12)
+        shapes.rect(cx - s * 0.28f, cy - s * 0.45f, s * 0.16f, s * 1.02f)
+        shapes.rect(cx + s * 0.50f, cy - s * 0.31f, s * 0.16f, s * 1.02f)
+        shapes.rectLine(cx - s * 0.28f, cy + s * 0.55f, cx + s * 0.66f, cy + s * 0.69f, s * 0.24f)
+        if (muted) {
+            shapes.color = SizzleTheme.ACCENT_DANGER
+            shapes.rectLine(cx - s * 0.78f, cy + s * 0.76f, cx + s * 0.78f, cy - s * 0.72f, 3f)
+        }
+    }
+
+    fun drawHapticsIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, muted: Boolean, color: Color) {
+        val s = size * 0.45f
+        val phoneW = s * 0.82f
+        val phoneH = s * 1.44f
+        shapes.color = color
+        drawRoundedRectFilled(shapes, cx - phoneW * 0.5f, cy - phoneH * 0.5f, phoneW, phoneH, s * 0.16f, color)
+        drawRoundedRectFilled(
+            shapes,
+            cx - phoneW * 0.32f,
+            cy - phoneH * 0.36f,
+            phoneW * 0.64f,
+            phoneH * 0.72f,
+            s * 0.08f,
+            SizzleTheme.SURFACE_ELEVATED,
+        )
+        shapes.color = color
+        if (!muted) {
+            shapes.rectLine(cx - s * 0.68f, cy - s * 0.46f, cx - s * 0.68f, cy + s * 0.46f, 2.5f)
+            shapes.rectLine(cx + s * 0.68f, cy - s * 0.46f, cx + s * 0.68f, cy + s * 0.46f, 2.5f)
+            shapes.rectLine(cx - s * 1.02f, cy - s * 0.24f, cx - s * 1.02f, cy + s * 0.24f, 2.5f)
+            shapes.rectLine(cx + s * 1.02f, cy - s * 0.24f, cx + s * 1.02f, cy + s * 0.24f, 2.5f)
+        } else {
+            shapes.color = SizzleTheme.ACCENT_DANGER
+            shapes.rectLine(cx - s * 0.78f, cy + s * 0.74f, cx + s * 0.78f, cy - s * 0.74f, 3f)
+        }
+    }
+
+    fun drawMotionIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, reduced: Boolean, color: Color) {
+        val s = size * 0.45f
+        shapes.color = color
+        if (reduced) {
+            shapes.circle(cx, cy, s * 0.44f, 12)
+            shapes.color = SizzleTheme.SURFACE_ELEVATED
+            shapes.circle(cx, cy, s * 0.20f, 10)
+            shapes.color = color
+            shapes.rectLine(cx - s * 0.85f, cy, cx - s * 0.56f, cy, 2.5f)
+            shapes.rectLine(cx + s * 0.56f, cy, cx + s * 0.85f, cy, 2.5f)
+        } else {
+            shapes.circle(cx + s * 0.30f, cy, s * 0.44f, 12)
+            shapes.rectLine(cx - s * 0.82f, cy + s * 0.32f, cx - s * 0.26f, cy + s * 0.32f, 2.5f)
+            shapes.rectLine(cx - s * 0.96f, cy, cx - s * 0.28f, cy, 2.5f)
+            shapes.rectLine(cx - s * 0.70f, cy - s * 0.32f, cx - s * 0.26f, cy - s * 0.32f, 2.5f)
+        }
+    }
+
     fun drawChefHatIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, color: Color) {
         val r = size * 0.28f
         shapes.color = color
