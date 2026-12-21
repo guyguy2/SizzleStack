@@ -42,9 +42,10 @@ object SizzleConstants {
     const val CHEF_HIT_RADIUS_X = 14f
     const val CHEF_HIT_RADIUS_Y = 18f
 
-    const val LADDER_SNAP_DELUXE = 16f
-    const val LADDER_SNAP_CLASSIC = 8f
-    const val CORNER_EXIT_ASSIST = 14f
+    const val LADDER_SNAP_DELUXE = 30f
+    const val LADDER_SNAP_CLASSIC = 16f
+    const val CORNER_EXIT_ASSIST = 28f
+    const val CORNER_EXIT_ASSIST_CLASSIC = 16f
     const val INPUT_BUFFER_SECONDS = 0.11f
 
     const val START_LIVES = 3

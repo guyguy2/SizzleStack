@@ -4,8 +4,8 @@ import kotlin.math.abs
 
 /**
  * Pure-Kotlin catwalk & ladder navigation helpers.
- * Handles 4-way movement, generous ladder snap (16 u Deluxe / 8 u Classic),
- * 14 u corner-turn floor exit assist, and 110 ms input buffering.
+ * Handles 4-way movement, generous ladder snap (30 u Deluxe / 16 u Classic),
+ * corner-turn floor exit assist (28 u Deluxe / 16 u Classic), and 110 ms input buffering.
  */
 object KitchenNavigator {
 
@@ -23,6 +23,25 @@ object KitchenNavigator {
         val seg = floorSegmentAt(stage, floorIndex, x, margin = 8f)
             ?: return SizzleConstants.PLAYFIELD_LEFT + 12f to SizzleConstants.PLAYFIELD_RIGHT - 12f
         return seg.xStart + 6f to seg.xEnd - 6f
+    }
+
+    private fun sharesFloorSegment(
+        stage: StageDef,
+        floorIndex: Int,
+        x1: Float,
+        x2: Float,
+        margin: Float = 10f,
+    ): Boolean {
+        for (i in stage.floors.indices) {
+            val seg = stage.floors[i]
+            if (seg.floorIndex == floorIndex &&
+                x1 >= seg.xStart - margin && x1 <= seg.xEnd + margin &&
+                x2 >= seg.xStart - margin && x2 <= seg.xEnd + margin
+            ) {
+                return true
+            }
+        }
+        return false
     }
 
     fun findLadderForClimb(
@@ -43,8 +62,8 @@ object KitchenNavigator {
                 floorIndex > ladder.bottomFloor && floorIndex <= ladder.topFloor
             }
             if (!canClimb) continue
-            // Verify there is actually a floor segment at this ladder junction
-            if (floorSegmentAt(stage, floorIndex, ladder.x, margin = 10f) == null) continue
+            // Verify the ladder lies on the same connected floor segment as the chef
+            if (!sharesFloorSegment(stage, floorIndex, x, ladder.x, margin = 10f)) continue
             val dist = abs(x - ladder.x)
             if (dist < bestDist) {
                 bestDist = dist
@@ -113,7 +132,7 @@ object KitchenNavigator {
         val cornerAssist = if (mode == GameMode.DELUXE) {
             SizzleConstants.CORNER_EXIT_ASSIST
         } else {
-            SizzleConstants.CORNER_EXIT_ASSIST * 0.65f
+            SizzleConstants.CORNER_EXIT_ASSIST_CLASSIC
         }
 
         val activeLadder = chef.onLadder

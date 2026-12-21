@@ -1,1 +1,1 @@
-Improved multi-floor burger drops: each riding enemy now drops an ingredient 2 extra floors (classic arcade feel: 1 rider drops 3 floors, 2 riders drop 5 floors, 3+ clears the column). Fixed cascading layer ordering so plunging pieces keep lower ingredients ahead and always stack cleanly bottom-to-top on the plate.
+More forgiving ladder and floor alignment: enlarged the snap margin when turning up or down onto ladders and left or right off ladders onto floors in both Deluxe and Classic modes, while preventing snaps across broken floor gaps.
