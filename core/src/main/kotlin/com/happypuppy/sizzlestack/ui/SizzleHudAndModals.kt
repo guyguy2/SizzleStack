@@ -442,27 +442,47 @@ class SizzleHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        modalCard.set(60f, 250f, 420f, 480f)
-        privacyBtn.set(100f, 412f, 340f, 48f)
-        rateBtn.set(100f, 352f, 340f, 48f)
-        closeModalBtn.set(120f, 276f, 300f, 52f)
+        modalCard.set(60f, 224f, 420f, 540f)
+        privacyBtn.set(100f, 424f, 340f, 48f)
+        rateBtn.set(100f, 364f, 340f, 48f)
+        closeModalBtn.set(120f, 290f, 300f, 52f)
+        val pillX = 84f
+        val pillW = 372f
+        val pillY = 506f
+        val pillH = 34f
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modalCard, SizzleTheme.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, 110f, 490f, 320f, 34f, 17f, SizzleTheme.SURFACE_ELEVATED)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, pillX, pillY, pillW, pillH, 17f, SizzleTheme.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, privacyBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, rateBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, closeModalBtn, SizzleTheme.ACCENT_PRIMARY, SizzleTheme.TEXT_PRIMARY, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIZZLE STACK", 270f, 672f, 1.0f, SizzleTheme.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "v${bridge.appVersionName} (${bridge.appVersionCode})", 270f, 622f, 0.62f, SizzleTheme.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-bit arcade diner platformer", 270f, 566f, 0.56f, SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "Offline-first - No data collected", 270f, 507f, 0.52f, SizzleTheme.ACCENT_SUCCESS)
+        val logo = sprites.happyPuppyLogo
+        val logoH = 56f
+        val logoW = logoH * (logo.width.toFloat() / logo.height.coerceAtLeast(1).toFloat())
+        batch.draw(logo, 270f - logoW * 0.5f, 694f, logoW, logoH)
+
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIZZLE STACK", 270f, 666f, 0.96f, SizzleTheme.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "v${bridge.appVersionName} (${bridge.appVersionCode})", 270f, 622f, 0.58f, SizzleTheme.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-bit arcade diner platformer", 270f, 576f, 0.54f, SizzleTheme.TEXT_PRIMARY)
+        val trustText = "Offline - Ad-free - No data collected"
+        val baseTrustScale = 0.48f
+        font.data.setScale(baseTrustScale)
+        layout.setText(font, trustText)
+        val maxTrustW = pillW - 24f
+        val trustScale = if (layout.width > maxTrustW && layout.width > 0f) {
+            baseTrustScale * (maxTrustW / layout.width)
+        } else {
+            baseTrustScale
+        }
+        GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, 270f, pillY + pillH * 0.5f, trustScale, SizzleTheme.ACCENT_SUCCESS)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", 270f, privacyBtn.y + 24f, 0.60f, SizzleTheme.ACCENT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, bridge.rateAppSubtitle.uppercase(), 270f, rateBtn.y + 24f, 0.58f, SizzleTheme.TEXT_PRIMARY)
         GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", 270f, closeModalBtn.y + 26f, 0.72f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "Happy Puppy Apps", 270f, 256f, 0.46f, SizzleTheme.TEXT_SECONDARY)
         batch.end()
     }
 
