@@ -7,18 +7,15 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.happypuppy.sizzlestack.PlatformBridge
 import com.happypuppy.sizzlestack.render.SizzleSprites
-import com.happypuppy.sizzlestack.sim.ApronTheme
 import com.happypuppy.sizzlestack.sim.ControlLayout
-import com.happypuppy.sizzlestack.sim.GameMode
 import com.happypuppy.sizzlestack.sim.GamePhase
 import com.happypuppy.sizzlestack.sim.Handedness
 import com.happypuppy.sizzlestack.sim.ModalScreen
-import com.happypuppy.sizzlestack.sim.SizzleConstants
 import com.happypuppy.sizzlestack.sim.SizzleEngine
 
 /**
  * Option A HUD bar, Startup Intro, and Modals (READY, PAUSED, STAGE_CLEAR, GAME_OVER,
- * SETTINGS, ABOUT, RESET_CONFIRM). Follows Icons Over Text standard (>= 48 u targets).
+ * SETTINGS, ABOUT, RESET_CONFIRM). Follows Icons Over Text standard (>= 48 dp physical targets).
  */
 class SizzleHudAndModals(
     private val sprites: SizzleSprites,
@@ -50,11 +47,20 @@ class SizzleHudAndModals(
     val privacyBtn = HitRect()
     val rateBtn = HitRect()
 
-    fun updateHudLayout(worldTopY: Float, topInset: Float) {
-        val barTop = worldTopY - topInset
-        val btnY = barTop - 56f
-        hudPauseBtn.set(SizzleConstants.WORLD_WIDTH - 60f, btnY, 48f, 48f)
-        hudMuteBtn.set(hudPauseBtn.x - 56f, btnY, 48f, 48f)
+    private fun HitRect.copyFrom(b: ControlBounds) {
+        set(b.x, b.y, b.w, b.h)
+    }
+
+    fun updateHudLayout(
+        leftX: Float,
+        worldTopY: Float,
+        worldW: Float,
+        topInset: Float,
+    ): HudLayoutSpec {
+        val spec = SizzleUiControls.hudLayout(leftX, worldTopY, worldW, topInset)
+        hudPauseBtn.copyFrom(spec.pauseBtn)
+        hudMuteBtn.copyFrom(spec.muteBtn)
+        return spec
     }
 
     fun renderHud(
@@ -68,52 +74,81 @@ class SizzleHudAndModals(
         worldW: Float,
         topInset: Float,
     ) {
-        updateHudLayout(worldTopY, topInset)
-        val barTop = worldTopY - topInset
-        val barBottom = barTop - 64f
-        val cy = barBottom + 32f
+        val spec = updateHudLayout(leftX, worldTopY, worldW, topInset)
+        val barBottom = spec.barBottom
+        val cy = spec.centerY
 
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = SizzleTheme.SURFACE_HUD
         shapes.rect(leftX, barBottom, worldW, worldTopY - barBottom)
-        shapes.color = SizzleTheme.BORDER_SUBTLE
+        shapes.color = SizzleTheme.BORDER_CONTROL
         shapes.rect(leftX, barBottom, worldW, 2f)
 
         // Chef hat icon (lives)
-        GameUiPrimitives.drawChefHatIcon(shapes, 30f, cy, 26f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawChefHatIcon(shapes, leftX + 26f, cy, 26f, SizzleTheme.TEXT_PRIMARY)
 
-        // Mute & Pause icon buttons (>= 48 u)
-        GameUiPrimitives.drawButtonFilled(shapes, hudMuteBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
-        GameUiPrimitives.drawSpeakerIcon(shapes, hudMuteBtn.x + 24f, hudMuteBtn.y + 24f, 24f, !engine.settings.soundEnabled, SizzleTheme.TEXT_PRIMARY)
+        // Mute & Pause icon buttons (>= 48 dp physical targets)
+        GameUiPrimitives.drawButtonFilled(shapes, hudMuteBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 12f)
+        GameUiPrimitives.drawSpeakerIcon(
+            shapes,
+            hudMuteBtn.x + hudMuteBtn.w * 0.5f,
+            hudMuteBtn.y + hudMuteBtn.h * 0.5f,
+            28f,
+            !engine.settings.soundEnabled,
+            SizzleTheme.TEXT_PRIMARY,
+        )
 
-        GameUiPrimitives.drawButtonFilled(shapes, hudPauseBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
-        GameUiPrimitives.drawPauseIcon(shapes, hudPauseBtn.x + 24f, hudPauseBtn.y + 24f, 24f, SizzleTheme.ACCENT_PRIMARY)
+        GameUiPrimitives.drawButtonFilled(shapes, hudPauseBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 12f)
+        GameUiPrimitives.drawPauseIcon(
+            shapes,
+            hudPauseBtn.x + hudPauseBtn.w * 0.5f,
+            hudPauseBtn.y + hudPauseBtn.h * 0.5f,
+            28f,
+            SizzleTheme.ACCENT_PRIMARY,
+        )
 
-        // Stage pill
-        val stagePillX = hudMuteBtn.x - 58f
-        GameUiPrimitives.drawRoundedRectFilled(shapes, stagePillX, cy - 13f, 50f, 26f, 13f, SizzleTheme.SURFACE_ELEVATED)
+        // Stage pill (56 u wide so two-digit shifts like "S8-10" fit cleanly)
+        val pill = spec.stagePill
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            pill.x - 1f,
+            pill.y - 1f,
+            pill.w + 2f,
+            pill.h + 2f,
+            pill.h * 0.5f + 1f,
+            SizzleTheme.BORDER_CONTROL,
+        )
+        GameUiPrimitives.drawRoundedRectFilled(
+            shapes,
+            pill.x,
+            pill.y,
+            pill.w,
+            pill.h,
+            pill.h * 0.5f,
+            SizzleTheme.SURFACE_ELEVATED,
+        )
 
         shapes.end()
 
         batch.begin()
         // Lives count
-        GameUiPrimitives.drawLeftText(batch, font, layout, "${engine.lives}", 48f, cy, 0.72f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "${engine.lives}", leftX + 44f, cy, 0.72f, SizzleTheme.TEXT_PRIMARY)
 
         // Spice shaker icon + count
         val sh = sprites.spiceShaker
         val shH = 28f
         val shW = shH * (sh.width.toFloat() / sh.height.toFloat())
-        batch.draw(sh, 82f, cy - shH * 0.5f, shW, shH)
-        GameUiPrimitives.drawLeftText(batch, font, layout, "${engine.spicePuffs}", 104f, cy, 0.72f, SizzleTheme.ACCENT_WARN)
+        batch.draw(sh, leftX + 76f, cy - shH * 0.5f, shW, shH)
+        GameUiPrimitives.drawLeftText(batch, font, layout, "${engine.spicePuffs}", leftX + 98f, cy, 0.72f, SizzleTheme.ACCENT_WARN)
 
         // Tabular score
         val scoreStr = engine.score.toString().padStart(6, '0')
-        GameUiPrimitives.drawCenteredText(batch, font, layout, scoreStr, 256f, cy, 0.82f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, scoreStr, spec.scoreCenterX, cy, 0.80f, SizzleTheme.TEXT_PRIMARY)
 
-        // Stage pill label
-        val stageStr = if (engine.shift > 1) "S${engine.stageNumber}·${engine.shift}" else "S${engine.stageNumber}"
-        GameUiPrimitives.drawCenteredText(batch, font, layout, stageStr, stagePillX + 25f, cy, 0.56f, SizzleTheme.ACCENT_PRIMARY)
+        // Stage pill label (strict ASCII hyphen supported by arcade_ui.fnt)
+        val stageStr = if (engine.shift > 1) "S${engine.stageNumber}-${engine.shift}" else "S${engine.stageNumber}"
+        GameUiPrimitives.drawCenteredText(batch, font, layout, stageStr, pill.centerX, cy, 0.54f, SizzleTheme.ACCENT_PRIMARY)
         batch.end()
     }
 
@@ -128,9 +163,10 @@ class SizzleHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        systemReducedMotion: Boolean = false,
     ) {
         when (modal) {
-            ModalScreen.SETTINGS -> renderSettings(shapes, batch, font, layout, engine, leftX, bottomY, worldW, worldH)
+            ModalScreen.SETTINGS -> renderSettings(shapes, batch, font, layout, engine, leftX, bottomY, worldW, worldH, systemReducedMotion)
             ModalScreen.ABOUT -> renderAbout(shapes, batch, font, layout, leftX, bottomY, worldW, worldH)
             ModalScreen.RESET_CONFIRM -> renderResetConfirm(shapes, batch, font, layout, leftX, bottomY, worldW, worldH)
             ModalScreen.NONE -> when (engine.phase) {
@@ -155,14 +191,17 @@ class SizzleHudAndModals(
         worldH: Float,
     ) {
         val alpha = splash.contentAlpha
+        val cx = leftX + worldW * 0.5f
+        val cy = bottomY + worldH * 0.5f
+
         GameUiPrimitives.enableAlphaBlend()
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         shapes.color = SizzleTheme.BG_CANVAS
         shapes.rect(leftX, bottomY, worldW, worldH)
         // Progress bar
         val barW = 240f
-        val barX = 270f - barW * 0.5f
-        val barY = 220f
+        val barX = cx - barW * 0.5f
+        val barY = cy - 260f
         shapes.color = SizzleTheme.SURFACE_ELEVATED
         shapes.rect(barX, barY, barW, 8f)
         shapes.color = SizzleTheme.ACCENT_PRIMARY
@@ -174,18 +213,18 @@ class SizzleHudAndModals(
         val logo = sprites.happyPuppyLogo
         val lw = 156f
         val lh = lw * (logo.height.toFloat() / logo.width.toFloat())
-        batch.draw(logo, 270f - lw * 0.5f, 520f, lw, lh)
+        batch.draw(logo, cx - lw * 0.5f, cy + 40f, lw, lh)
 
         val bun = sprites.bunTop
         val bw = 132f
         val bh = bw * (bun.height.toFloat() / bun.width.toFloat())
-        batch.draw(bun, 270f - bw * 0.5f, 360f, bw, bh)
+        batch.draw(bun, cx - bw * 0.5f, cy - 120f, bw, bh)
 
         val col = Color(SizzleTheme.TEXT_PRIMARY).apply { a = alpha }
         val sub = Color(SizzleTheme.ACCENT_PRIMARY).apply { a = alpha }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "HAPPY PUPPY APPS", 270f, 470f, 0.72f, sub)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIZZLE STACK", 270f, 315f, 1.15f, col)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "TAP TO SKIP", 270f, 180f, 0.52f, Color(SizzleTheme.TEXT_SECONDARY).apply { a = alpha })
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "HAPPY PUPPY APPS", cx, cy - 10f, 0.72f, sub)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIZZLE STACK", cx, cy - 165f, 1.15f, col)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "TAP TO SKIP", cx, cy - 300f, 0.52f, Color(SizzleTheme.TEXT_SECONDARY).apply { a = alpha })
         batch.setColor(1f, 1f, 1f, 1f)
         batch.end()
     }
@@ -201,19 +240,22 @@ class SizzleHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        modalCard.set(60f, 250f, 420f, 480f)
-        primaryBtn.set(120f, 386f, 300f, 64f)
-        secondaryBtn.set(120f, 306f, 144f, 52f)
-        settingsGearBtn.set(276f, 306f, 144f, 52f)
+        val spec = SizzleUiControls.readyLayout(leftX, bottomY, worldW, worldH)
+        val cx = spec.card.centerX
+        val cardY = spec.card.y
+        modalCard.copyFrom(spec.card)
+        primaryBtn.copyFrom(spec.primaryBtn)
+        secondaryBtn.copyFrom(spec.secondaryBtn)
+        settingsGearBtn.copyFrom(spec.settingsGearBtn)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modalCard, SizzleTheme.ACCENT_WARN)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, primaryBtn, SizzleTheme.ACCENT_PRIMARY, SizzleTheme.TEXT_PRIMARY, 14f)
-        GameUiPrimitives.drawPlayIcon(shapes, primaryBtn.x + 56f, primaryBtn.y + 32f, 26f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawPlayIcon(shapes, primaryBtn.x + 56f, primaryBtn.y + primaryBtn.h * 0.5f, 26f, SizzleTheme.BG_CANVAS)
 
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
-        GameUiPrimitives.drawButtonFilled(shapes, settingsGearBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
-        GameUiPrimitives.drawGearIcon(shapes, settingsGearBtn.x + settingsGearBtn.w * 0.5f, settingsGearBtn.y + settingsGearBtn.h * 0.5f, 28f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 12f)
+        GameUiPrimitives.drawButtonFilled(shapes, settingsGearBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 12f)
+        GameUiPrimitives.drawGearIcon(shapes, settingsGearBtn.x + settingsGearBtn.w * 0.5f, settingsGearBtn.y + settingsGearBtn.h * 0.5f, 30f, SizzleTheme.TEXT_PRIMARY)
         shapes.end()
 
         batch.begin()
@@ -221,27 +263,27 @@ class SizzleHudAndModals(
         val chef = sprites.chefPuff
         val ch = 84f
         val cw = ch * (chef.width.toFloat() / chef.height.toFloat())
-        batch.draw(chef, 150f - cw * 0.5f, 476f, cw, ch)
+        batch.draw(chef, cx - 120f - cw * 0.5f, cardY + 214f, cw, ch)
 
         val pr = sprites.pretzel1
         val ph = 72f
         val pw = ph * (pr.width.toFloat() / pr.height.toFloat())
-        batch.draw(pr, 392f - pw * 0.5f, 480f, pw, ph)
+        batch.draw(pr, cx + 122f - pw * 0.5f, cardY + 218f, pw, ph)
 
         val bun = sprites.bunTop
         val bw = 110f
         val bh = bw * (bun.height.toFloat() / bun.width.toFloat())
-        batch.draw(bun, 270f - bw * 0.5f, 514f, bw, bh)
         val pat = sprites.patty
         val patH = bw * (pat.height.toFloat() / pat.width.toFloat())
-        batch.draw(pat, 270f - bw * 0.5f, 492f, bw, patH)
+        batch.draw(pat, cx - bw * 0.5f, cardY + 230f, bw, patH)
+        batch.draw(bun, cx - bw * 0.5f, cardY + 252f, bw, bh)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIZZLE STACK", 270f, 672f, 1.18f, SizzleTheme.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SUNBEAM CHROME DINER", 270f, 622f, 0.58f, SizzleTheme.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BEST  ${engine.highScore}", 270f, 582f, 0.62f, SizzleTheme.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIZZLE STACK", cx, cardY + 446f, 1.18f, SizzleTheme.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SUNBEAM CHROME DINER", cx, cardY + 388f, 0.58f, SizzleTheme.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "BEST  ${engine.highScore}", cx, cardY + 344f, 0.62f, SizzleTheme.TEXT_SECONDARY)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY", primaryBtn.x + 158f, primaryBtn.y + 32f, 0.92f, SizzleTheme.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.settings.mode.name, secondaryBtn.x + 72f, secondaryBtn.y + 26f, 0.62f, SizzleTheme.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY", primaryBtn.x + 158f, primaryBtn.y + primaryBtn.h * 0.5f, 0.92f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.settings.mode.name, secondaryBtn.x + secondaryBtn.w * 0.5f, secondaryBtn.y + secondaryBtn.h * 0.5f, 0.62f, SizzleTheme.ACCENT_WARN)
         batch.end()
     }
 
@@ -256,33 +298,36 @@ class SizzleHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        modalCard.set(80f, 290f, 380f, 390f)
-        primaryBtn.set(120f, 490f, 300f, 58f)
-        secondaryBtn.set(120f, 416f, 144f, 54f)
-        settingsGearBtn.set(276f, 416f, 144f, 54f)
-        tertiaryBtn.set(120f, 344f, 300f, 52f)
+        val spec = SizzleUiControls.pausedLayout(leftX, bottomY, worldW, worldH)
+        val cx = spec.card.centerX
+        val cardY = spec.card.y
+        modalCard.copyFrom(spec.card)
+        primaryBtn.copyFrom(spec.primaryBtn)
+        secondaryBtn.copyFrom(spec.secondaryBtn)
+        settingsGearBtn.copyFrom(spec.settingsGearBtn)
+        tertiaryBtn.copyFrom(spec.tertiaryBtn)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modalCard, SizzleTheme.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, primaryBtn, SizzleTheme.ACCENT_PRIMARY, SizzleTheme.TEXT_PRIMARY, 12f)
-        GameUiPrimitives.drawPlayIcon(shapes, primaryBtn.x + 52f, primaryBtn.y + 29f, 22f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawPlayIcon(shapes, primaryBtn.x + 52f, primaryBtn.y + primaryBtn.h * 0.5f, 24f, SizzleTheme.BG_CANVAS)
 
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
-        GameUiPrimitives.drawRestartIcon(shapes, secondaryBtn.x + 36f, secondaryBtn.y + 27f, 22f, SizzleTheme.ACCENT_WARN)
+        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 12f)
+        GameUiPrimitives.drawRestartIcon(shapes, secondaryBtn.x + 36f, secondaryBtn.y + secondaryBtn.h * 0.5f, 24f, SizzleTheme.ACCENT_WARN)
 
-        GameUiPrimitives.drawButtonFilled(shapes, settingsGearBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
-        GameUiPrimitives.drawGearIcon(shapes, settingsGearBtn.x + settingsGearBtn.w * 0.5f, settingsGearBtn.y + settingsGearBtn.h * 0.5f, 28f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawButtonFilled(shapes, settingsGearBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 12f)
+        GameUiPrimitives.drawGearIcon(shapes, settingsGearBtn.x + settingsGearBtn.w * 0.5f, settingsGearBtn.y + settingsGearBtn.h * 0.5f, 30f, SizzleTheme.TEXT_PRIMARY)
 
-        GameUiPrimitives.drawButtonFilled(shapes, tertiaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
-        GameUiPrimitives.drawHomeIcon(shapes, tertiaryBtn.x + 68f, tertiaryBtn.y + 26f, 22f, SizzleTheme.TEXT_SECONDARY, SizzleTheme.SURFACE_ELEVATED)
+        GameUiPrimitives.drawButtonFilled(shapes, tertiaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 12f)
+        GameUiPrimitives.drawHomeIcon(shapes, tertiaryBtn.x + 68f, tertiaryBtn.y + tertiaryBtn.h * 0.5f, 24f, SizzleTheme.TEXT_SECONDARY, SizzleTheme.SURFACE_ELEVATED)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PAUSED", 270f, 628f, 1.08f, SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${engine.score}   STAGE ${engine.stageNumber}", 270f, 582f, 0.58f, SizzleTheme.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", primaryBtn.x + 170f, primaryBtn.y + 29f, 0.80f, SizzleTheme.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRY", secondaryBtn.x + 88f, secondaryBtn.y + 27f, 0.60f, SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", tertiaryBtn.x + 164f, tertiaryBtn.y + 26f, 0.64f, SizzleTheme.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PAUSED", cx, cardY + 386f, 1.08f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${engine.score}   STAGE ${engine.stageNumber}", cx, cardY + 324f, 0.58f, SizzleTheme.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESUME", primaryBtn.x + 170f, primaryBtn.y + primaryBtn.h * 0.5f, 0.80f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RETRY", secondaryBtn.x + 88f, secondaryBtn.y + secondaryBtn.h * 0.5f, 0.60f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", tertiaryBtn.x + 164f, tertiaryBtn.y + tertiaryBtn.h * 0.5f, 0.64f, SizzleTheme.TEXT_SECONDARY)
         batch.end()
     }
 
@@ -297,12 +342,16 @@ class SizzleHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        modalCard.set(80f, 380f, 380f, 240f)
+        val spec = SizzleUiControls.stageClearLayout(leftX, bottomY, worldW, worldH)
+        val cx = spec.card.centerX
+        val cardY = spec.card.y
+        modalCard.copyFrom(spec.card)
+
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modalCard, SizzleTheme.ACCENT_SUCCESS)
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "ORDER UP!", 270f, 560f, 1.06f, SizzleTheme.ACCENT_SUCCESS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.currentStage.name.uppercase(), 270f, 502f, 0.68f, SizzleTheme.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${engine.score}", 270f, 444f, 0.72f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "ORDER UP!", cx, cardY + 180f, 1.06f, SizzleTheme.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, engine.currentStage.name.uppercase(), cx, cardY + 122f, 0.68f, SizzleTheme.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE ${engine.score}", cx, cardY + 64f, 0.72f, SizzleTheme.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -317,27 +366,30 @@ class SizzleHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        modalCard.set(80f, 300f, 380f, 370f)
-        primaryBtn.set(120f, 404f, 300f, 58f)
-        secondaryBtn.set(120f, 332f, 300f, 52f)
+        val spec = SizzleUiControls.gameOverLayout(leftX, bottomY, worldW, worldH)
+        val cx = spec.card.centerX
+        val cardY = spec.card.y
+        modalCard.copyFrom(spec.card)
+        primaryBtn.copyFrom(spec.primaryBtn)
+        secondaryBtn.copyFrom(spec.secondaryBtn)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modalCard, SizzleTheme.ACCENT_DANGER)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         GameUiPrimitives.drawButtonFilled(shapes, primaryBtn, SizzleTheme.ACCENT_PRIMARY, SizzleTheme.TEXT_PRIMARY, 12f)
-        GameUiPrimitives.drawRestartIcon(shapes, primaryBtn.x + 50f, primaryBtn.y + 29f, 24f, SizzleTheme.BG_CANVAS, SizzleTheme.ACCENT_PRIMARY)
-        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
-        GameUiPrimitives.drawHomeIcon(shapes, secondaryBtn.x + 68f, secondaryBtn.y + 26f, 22f, SizzleTheme.TEXT_PRIMARY, SizzleTheme.SURFACE_ELEVATED)
+        GameUiPrimitives.drawRestartIcon(shapes, primaryBtn.x + 50f, primaryBtn.y + primaryBtn.h * 0.5f, 24f, SizzleTheme.BG_CANVAS, SizzleTheme.ACCENT_PRIMARY)
+        GameUiPrimitives.drawButtonFilled(shapes, secondaryBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 12f)
+        GameUiPrimitives.drawHomeIcon(shapes, secondaryBtn.x + 68f, secondaryBtn.y + secondaryBtn.h * 0.5f, 24f, SizzleTheme.TEXT_PRIMARY, SizzleTheme.SURFACE_ELEVATED)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "GAME OVER", 270f, 616f, 1.08f, SizzleTheme.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "GAME OVER", cx, cardY + 360f, 1.08f, SizzleTheme.ACCENT_DANGER)
         if (engine.newBestAchieved) {
-            GameUiPrimitives.drawCenteredText(batch, font, layout, "NEW BEST!", 270f, 568f, 0.70f, SizzleTheme.ACCENT_SUCCESS)
+            GameUiPrimitives.drawCenteredText(batch, font, layout, "NEW BEST!", cx, cardY + 308f, 0.70f, SizzleTheme.ACCENT_SUCCESS)
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE  ${engine.score}", 270f, 528f, 0.78f, SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BEST   ${engine.highScore}", 270f, 488f, 0.64f, SizzleTheme.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", primaryBtn.x + 166f, primaryBtn.y + 29f, 0.78f, SizzleTheme.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", secondaryBtn.x + 164f, secondaryBtn.y + 26f, 0.64f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SCORE  ${engine.score}", cx, cardY + 266f, 0.78f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "BEST   ${engine.highScore}", cx, cardY + 224f, 0.64f, SizzleTheme.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PLAY AGAIN", primaryBtn.x + 166f, primaryBtn.y + primaryBtn.h * 0.5f, 0.78f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "MAIN MENU", secondaryBtn.x + 164f, secondaryBtn.y + secondaryBtn.h * 0.5f, 0.64f, SizzleTheme.TEXT_PRIMARY)
         batch.end()
     }
 
@@ -351,23 +403,26 @@ class SizzleHudAndModals(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        systemReducedMotion: Boolean,
     ) {
         val s = engine.settings
-        modalCard.set(44f, 148f, 452f, 668f)
-        val x0 = 68f
-        val rw = 404f
-        val rh = 48f
-        sfxToggleBtn.set(x0, 690f, 196f, rh)
-        bgmToggleBtn.set(x0 + 208f, 690f, 196f, rh)
-        hapToggleBtn.set(x0, 632f, 196f, rh)
-        rmToggleBtn.set(x0 + 208f, 632f, 196f, rh)
-        modeBtn.set(x0, 560f, rw, rh)
-        ctrlBtn.set(x0, 502f, rw, rh)
-        handBtn.set(x0, 444f, rw, rh)
-        apronBtn.set(x0, 386f, rw, rh)
-        aboutBtn.set(x0, 314f, 196f, rh)
-        resetScoreBtn.set(x0 + 208f, 314f, 196f, rh)
-        closeModalBtn.set(120f, 178f, 300f, 54f)
+        val spec = SizzleUiControls.settingsLayout(leftX, bottomY, worldW, worldH)
+        val cx = spec.card.centerX
+        val cardY = spec.card.y
+        modalCard.copyFrom(spec.card)
+        sfxToggleBtn.copyFrom(spec.sfxToggleBtn)
+        bgmToggleBtn.copyFrom(spec.bgmToggleBtn)
+        hapToggleBtn.copyFrom(spec.hapToggleBtn)
+        rmToggleBtn.copyFrom(spec.rmToggleBtn)
+        modeBtn.copyFrom(spec.modeBtn)
+        ctrlBtn.copyFrom(spec.ctrlBtn)
+        handBtn.copyFrom(spec.handBtn)
+        apronBtn.copyFrom(spec.apronBtn)
+        aboutBtn.copyFrom(spec.aboutBtn)
+        resetScoreBtn.copyFrom(spec.resetScoreBtn)
+        closeModalBtn.copyFrom(spec.closeModalBtn)
+
+        val effectiveCalm = SizzleUiControls.resolveEffectiveReducedMotion(s.reducedMotion, systemReducedMotion)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modalCard, SizzleTheme.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -398,32 +453,35 @@ class SizzleHudAndModals(
             !s.hapticsEnabled,
             toggleColor(s.hapticsEnabled),
         )
-        drawToggle(shapes, rmToggleBtn, s.reducedMotion)
+        drawToggle(shapes, rmToggleBtn, effectiveCalm)
         GameUiPrimitives.drawMotionIcon(
             shapes,
-            rmToggleBtn.x + 62f,
+            rmToggleBtn.x + if (systemReducedMotion) 36f else 56f,
             rmToggleBtn.y + rmToggleBtn.h * 0.5f,
             28f,
-            s.reducedMotion,
-            toggleColor(s.reducedMotion),
+            effectiveCalm,
+            toggleColor(effectiveCalm),
         )
-        GameUiPrimitives.drawButtonFilled(shapes, modeBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, ctrlBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, handBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, apronBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, modeBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, ctrlBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, handBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, apronBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, aboutBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.ACCENT_PRIMARY, 10f)
-        GameUiPrimitives.drawInfoIcon(shapes, aboutBtn.x + 42f, aboutBtn.y + 24f, 22f, SizzleTheme.ACCENT_PRIMARY, SizzleTheme.SURFACE_ELEVATED)
+        GameUiPrimitives.drawInfoIcon(shapes, aboutBtn.x + 42f, aboutBtn.y + aboutBtn.h * 0.5f, 24f, SizzleTheme.ACCENT_PRIMARY, SizzleTheme.SURFACE_ELEVATED)
         GameUiPrimitives.drawButtonFilled(shapes, resetScoreBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.ACCENT_DANGER, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, closeModalBtn, SizzleTheme.ACCENT_PRIMARY, SizzleTheme.TEXT_PRIMARY, 12f)
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", 270f, 774f, 0.96f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SETTINGS", cx, cardY + 708f, 0.96f, SizzleTheme.TEXT_PRIMARY)
 
+        val calmLabel = if (systemReducedMotion) "CALM: SYS" else "CALM"
+        val calmLabelX = if (systemReducedMotion) rmToggleBtn.x + 122f else rmToggleBtn.x + 118f
+        val calmScale = if (systemReducedMotion) 0.48f else 0.56f
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "CALM",
-            rmToggleBtn.x + 118f, rmToggleBtn.y + rmToggleBtn.h * 0.5f, 0.56f,
-            toggleColor(s.reducedMotion),
+            batch, font, layout, calmLabel,
+            calmLabelX, rmToggleBtn.y + rmToggleBtn.h * 0.5f, calmScale,
+            toggleColor(effectiveCalm),
         )
 
         drawSettingRow(batch, font, layout, modeBtn, "MODE", s.mode.name, SizzleTheme.ACCENT_WARN)
@@ -431,9 +489,9 @@ class SizzleHudAndModals(
         drawSettingRow(batch, font, layout, handBtn, "HANDEDNESS", if (s.handedness == Handedness.LEFT_DPAD) "LEFT PAD" else "RIGHT PAD", SizzleTheme.ACCENT_PRIMARY)
         drawSettingRow(batch, font, layout, apronBtn, "APRON", s.apronTheme.displayName.uppercase(), SizzleTheme.ACCENT_SUCCESS)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "ABOUT", aboutBtn.x + 114f, aboutBtn.y + 24f, 0.62f, SizzleTheme.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET BEST", resetScoreBtn.x + resetScoreBtn.w * 0.5f, resetScoreBtn.y + 24f, 0.58f, SizzleTheme.ACCENT_DANGER)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "DONE", closeModalBtn.x + 150f, closeModalBtn.y + 27f, 0.78f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "ABOUT", aboutBtn.x + 114f, aboutBtn.y + aboutBtn.h * 0.5f, 0.62f, SizzleTheme.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET BEST", resetScoreBtn.x + resetScoreBtn.w * 0.5f, resetScoreBtn.y + resetScoreBtn.h * 0.5f, 0.58f, SizzleTheme.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "DONE", closeModalBtn.x + closeModalBtn.w * 0.5f, closeModalBtn.y + closeModalBtn.h * 0.5f, 0.78f, SizzleTheme.BG_CANVAS)
         batch.end()
     }
 
@@ -447,51 +505,51 @@ class SizzleHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        modalCard.set(60f, 224f, 420f, 540f)
-        aboutTopCloseBtn.set(modalCard.x + modalCard.w - 60f, modalCard.y + modalCard.h - 60f, 48f, 48f)
-        privacyBtn.set(100f, 424f, 340f, 48f)
-        rateBtn.set(100f, 364f, 340f, 48f)
-        closeModalBtn.set(120f, 290f, 300f, 52f)
-        val pillX = 84f
-        val pillW = 372f
-        val pillY = 506f
-        val pillH = 34f
+        val spec = SizzleUiControls.aboutLayout(leftX, bottomY, worldW, worldH)
+        val cx = spec.card.centerX
+        val cardY = spec.card.y
+        modalCard.copyFrom(spec.card)
+        aboutTopCloseBtn.copyFrom(spec.topCloseBtn)
+        privacyBtn.copyFrom(spec.privacyBtn)
+        rateBtn.copyFrom(spec.rateBtn)
+        closeModalBtn.copyFrom(spec.closeModalBtn)
+        val pill = spec.trustPill
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modalCard, SizzleTheme.ACCENT_PRIMARY)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        GameUiPrimitives.drawButtonFilled(shapes, aboutTopCloseBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 12f)
-        GameUiPrimitives.drawCloseIcon(shapes, aboutTopCloseBtn.x + 24f, aboutTopCloseBtn.y + 24f, 20f, SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, pillX, pillY, pillW, pillH, 17f, SizzleTheme.SURFACE_ELEVATED)
-        GameUiPrimitives.drawButtonFilled(shapes, privacyBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
-        GameUiPrimitives.drawButtonFilled(shapes, rateBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_SUBTLE, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, aboutTopCloseBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 12f)
+        GameUiPrimitives.drawCloseIcon(shapes, aboutTopCloseBtn.x + aboutTopCloseBtn.w * 0.5f, aboutTopCloseBtn.y + aboutTopCloseBtn.h * 0.5f, 24f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, pill.x, pill.y, pill.w, pill.h, 17f, SizzleTheme.SURFACE_ELEVATED)
+        GameUiPrimitives.drawButtonFilled(shapes, privacyBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 10f)
+        GameUiPrimitives.drawButtonFilled(shapes, rateBtn, SizzleTheme.SURFACE_ELEVATED, SizzleTheme.BORDER_CONTROL, 10f)
         GameUiPrimitives.drawButtonFilled(shapes, closeModalBtn, SizzleTheme.ACCENT_PRIMARY, SizzleTheme.TEXT_PRIMARY, 12f)
-        GameUiPrimitives.drawBackArrowIcon(shapes, closeModalBtn.x + 92f, closeModalBtn.y + 26f, 20f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawBackArrowIcon(shapes, closeModalBtn.x + 92f, closeModalBtn.y + closeModalBtn.h * 0.5f, 22f, SizzleTheme.BG_CANVAS)
         shapes.end()
 
         batch.begin()
         val logo = sprites.happyPuppyLogo
         val logoH = 56f
         val logoW = logoH * (logo.width.toFloat() / logo.height.coerceAtLeast(1).toFloat())
-        batch.draw(logo, 270f - logoW * 0.5f, 694f, logoW, logoH)
+        batch.draw(logo, cx - logoW * 0.5f, cardY + 516f, logoW, logoH)
 
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIZZLE STACK", 270f, 666f, 0.96f, SizzleTheme.ACCENT_WARN)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "v${bridge.appVersionName} (${bridge.appVersionCode})", 270f, 622f, 0.58f, SizzleTheme.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-bit arcade diner platformer", 270f, 576f, 0.54f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "SIZZLE STACK", cx, cardY + 474f, 0.96f, SizzleTheme.ACCENT_WARN)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "v${bridge.appVersionName} (${bridge.appVersionCode})", cx, cardY + 426f, 0.58f, SizzleTheme.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "16-bit arcade diner platformer", cx, cardY + 382f, 0.54f, SizzleTheme.TEXT_PRIMARY)
         val trustText = "Offline - Ad-free - No data collected"
         val baseTrustScale = 0.48f
         font.data.setScale(baseTrustScale)
         layout.setText(font, trustText)
-        val maxTrustW = pillW - 24f
+        val maxTrustW = pill.w - 24f
         val trustScale = if (layout.width > maxTrustW && layout.width > 0f) {
             baseTrustScale * (maxTrustW / layout.width)
         } else {
             baseTrustScale
         }
-        GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, 270f, pillY + pillH * 0.5f, trustScale, SizzleTheme.ACCENT_SUCCESS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", 270f, privacyBtn.y + 24f, 0.60f, SizzleTheme.ACCENT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, bridge.rateAppSubtitle.uppercase(), 270f, rateBtn.y + 24f, 0.58f, SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", closeModalBtn.x + 164f, closeModalBtn.y + 26f, 0.72f, SizzleTheme.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "Happy Puppy Apps", 270f, 256f, 0.46f, SizzleTheme.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, trustText, cx, pill.centerY, trustScale, SizzleTheme.ACCENT_SUCCESS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "PRIVACY POLICY", cx, privacyBtn.y + privacyBtn.h * 0.5f, 0.60f, SizzleTheme.ACCENT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, bridge.rateAppSubtitle.uppercase(), cx, rateBtn.y + rateBtn.h * 0.5f, 0.58f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "BACK", closeModalBtn.x + 164f, closeModalBtn.y + closeModalBtn.h * 0.5f, 0.72f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "Happy Puppy Apps", cx, cardY + 26f, 0.46f, SizzleTheme.TEXT_SECONDARY)
         batch.end()
     }
 
@@ -505,9 +563,12 @@ class SizzleHudAndModals(
         worldW: Float,
         worldH: Float,
     ) {
-        modalCard.set(70f, 360f, 400f, 260f)
-        primaryBtn.set(96f, 396f, 168f, 52f) // SAFE DEFAULT: CANCEL
-        secondaryBtn.set(276f, 396f, 168f, 52f) // DESTRUCTIVE: RESET
+        val spec = SizzleUiControls.resetConfirmLayout(leftX, bottomY, worldW, worldH)
+        val cx = spec.card.centerX
+        val cardY = spec.card.y
+        modalCard.copyFrom(spec.card)
+        primaryBtn.copyFrom(spec.primaryBtn)
+        secondaryBtn.copyFrom(spec.secondaryBtn)
 
         GameUiPrimitives.drawModalBackdropAndCard(shapes, leftX, bottomY, worldW, worldH, modalCard, SizzleTheme.ACCENT_DANGER)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -516,15 +577,15 @@ class SizzleHudAndModals(
         shapes.end()
 
         batch.begin()
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET HIGH SCORE?", 270f, 560f, 0.78f, SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "This cannot be undone.", 270f, 504f, 0.56f, SizzleTheme.TEXT_SECONDARY)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL", primaryBtn.x + 84f, primaryBtn.y + 26f, 0.64f, SizzleTheme.BG_CANVAS)
-        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET", secondaryBtn.x + 84f, secondaryBtn.y + 26f, 0.64f, SizzleTheme.ACCENT_DANGER)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET HIGH SCORE?", cx, cardY + 220f, 0.78f, SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "This cannot be undone.", cx, cardY + 158f, 0.56f, SizzleTheme.TEXT_SECONDARY)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "CANCEL", primaryBtn.x + primaryBtn.w * 0.5f, primaryBtn.y + primaryBtn.h * 0.5f, 0.64f, SizzleTheme.BG_CANVAS)
+        GameUiPrimitives.drawCenteredText(batch, font, layout, "RESET", secondaryBtn.x + secondaryBtn.w * 0.5f, secondaryBtn.y + secondaryBtn.h * 0.5f, 0.64f, SizzleTheme.ACCENT_DANGER)
         batch.end()
     }
 
     private fun drawToggle(shapes: ShapeRenderer, rect: HitRect, on: Boolean) {
-        val border = if (on) SizzleTheme.ACCENT_SUCCESS else SizzleTheme.BORDER_SUBTLE
+        val border = if (on) SizzleTheme.ACCENT_SUCCESS else SizzleTheme.BORDER_CONTROL
         GameUiPrimitives.drawButtonFilled(shapes, rect, SizzleTheme.SURFACE_ELEVATED, border, 10f)
     }
 

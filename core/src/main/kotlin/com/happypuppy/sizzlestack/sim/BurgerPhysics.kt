@@ -301,16 +301,22 @@ object BurgerPhysics {
         onEnemyEliminated: (EnemyEntity) -> Unit,
     ) {
         if (ing.riderIds.isNotEmpty()) {
-            val pts = rideDownPoints(ing.ridersCount)
-            if (pts > 0) {
-                onScore(pts)
-                events.add(SimEvent.RideDownBonus(ing.ridersCount, pts))
-                events.add(SimEvent.Popup(ing.x, ing.y + 40f, "RIDE +$pts", true))
-                events.add(SimEvent.Shake(0.55f))
-            }
+            var validRiders = 0
             for (i in ing.riderIds.indices) {
                 val rider = findEnemyById(enemies, ing.riderIds[i]) ?: continue
-                onEnemyEliminated(rider)
+                if (rider.state == EnemyState.RIDING && rider.ridingIngredientId == ing.id) {
+                    validRiders++
+                    onEnemyEliminated(rider)
+                }
+            }
+            if (validRiders > 0) {
+                val pts = rideDownPoints(validRiders)
+                if (pts > 0) {
+                    onScore(pts)
+                    events.add(SimEvent.RideDownBonus(validRiders, pts))
+                    events.add(SimEvent.Popup(ing.x, ing.y + 40f, "RIDE +$pts", true))
+                    events.add(SimEvent.Shake(0.55f))
+                }
             }
             ing.riderIds.clear()
             ing.ridersCount = 0

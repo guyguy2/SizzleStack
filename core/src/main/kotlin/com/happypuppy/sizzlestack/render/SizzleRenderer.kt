@@ -90,6 +90,7 @@ class SizzleRenderer(
         bottomY: Float,
         worldW: Float,
         worldH: Float,
+        reducedMotion: Boolean = engine.settings.reducedMotion,
     ) {
         val stage = engine.currentStage
         val sx = shakeOffsetX
@@ -140,7 +141,7 @@ class SizzleRenderer(
                 }
             }
             if (telegraphing) {
-                val pulse = 0.55f + 0.45f * sin(timeSec * 18f)
+                val pulse = if (reducedMotion) 0.72f else 0.55f + 0.45f * sin(timeSec * 18f)
                 tmpColor.set(0.96f, 0.62f, 0.04f, pulse)
                 shapes.color = tmpColor
                 shapes.rect(dx + 2f, dy + 2f, 18f, 34f)
@@ -217,7 +218,7 @@ class SizzleRenderer(
             val baseX = ing.x - drawWidth * 0.5f + sx
 
             // Landing squash-and-stretch bounce
-            val squashY = if (ing.bounceTimer > 0f && !engine.settings.reducedMotion) {
+            val squashY = if (ing.bounceTimer > 0f && !reducedMotion) {
                 1f - sin(ing.bounceTimer * 28f) * 0.16f
             } else {
                 1f
@@ -241,24 +242,30 @@ class SizzleRenderer(
         if (engine.bonusPickup.active) {
             val bp = engine.bonusPickup
             val tex = sprites.bonusTexture(bp.kind)
-            val blink = bp.timer < 3.0f && (timeSec * 12f).toInt() % 2 == 0
+            val blink = !reducedMotion && bp.timer < 3.0f && (timeSec * 12f).toInt() % 2 == 0
             if (!blink) {
-                val bob = if (engine.settings.reducedMotion) 0f else sin(timeSec * 6f) * 3f
+                val bob = if (reducedMotion) 0f else sin(timeSec * 6f) * 3f
                 val h = 34f
                 val w = h * (tex.width.toFloat() / tex.height.toFloat())
+                if (reducedMotion && bp.timer < 3.0f) {
+                    batch.setColor(1f, 1f, 1f, 0.65f)
+                }
                 batch.draw(tex, bp.x - w * 0.5f + sx, bp.y + 4f + bob + sy, w, h)
+                if (reducedMotion && bp.timer < 3.0f) {
+                    batch.setColor(1f, 1f, 1f, 1f)
+                }
             }
         }
 
         // Enemies
         for (i in engine.enemies.indices) {
             val e = engine.enemies[i]
-            drawEnemy(batch, e, sx, sy, engine.settings.reducedMotion)
+            drawEnemy(batch, e, sx, sy, reducedMotion)
         }
 
         // Chef Benny
         val chef = engine.chef
-        val invulnBlink = chef.invulnTimer > 0f && (timeSec * 16f).toInt() % 2 == 0
+        val invulnBlink = !reducedMotion && chef.invulnTimer > 0f && (timeSec * 16f).toInt() % 2 == 0
         if (!invulnBlink) {
             val chefTex = when {
                 chef.puffAnimTimer > 0f -> sprites.chefPuff
@@ -268,10 +275,14 @@ class SizzleRenderer(
             }
             val ch = 54f
             val cw = ch * (chefTex.width.toFloat() / chefTex.height.toFloat())
-            batch.color = SizzleTheme.apronTint(engine.settings.apronTheme)
+            tmpColor.set(SizzleTheme.apronTint(engine.settings.apronTheme))
+            if (reducedMotion && chef.invulnTimer > 0f) {
+                tmpColor.a = 0.55f
+            }
+            batch.color = tmpColor
             val drawX = chef.x - cw * 0.5f + sx
             val drawY = chef.y + sy
-            if (chef.spinOutTimer > 0f && !engine.settings.reducedMotion) {
+            if (chef.spinOutTimer > 0f && !reducedMotion) {
                 batch.draw(
                     chefTex,
                     drawX, drawY,
@@ -313,7 +324,7 @@ class SizzleRenderer(
             shapes.circle(sc.x + drift * 1.1f + sx + 12f, sc.y - 5f + sy, 11f * t, 12)
             // Pepper speckles
             for (k in 0 until 6) {
-                val ang = k * 1.05f + timeSec * 14f
+                val ang = k * 1.05f + if (reducedMotion) 0f else timeSec * 14f
                 val px = sc.x + drift + cos(ang) * 24f * (1f - t * 0.3f) + sx
                 val py = sc.y + sin(ang) * 14f + sy
                 shapes.color = SizzleTheme.ACCENT_WARN
@@ -321,12 +332,12 @@ class SizzleRenderer(
             }
         }
 
-        // Dizzy stun stars orbiting stunned enemies
+        // Dizzy stun stars orbiting stunned enemies (static indicator under reduced motion)
         for (i in engine.enemies.indices) {
             val e = engine.enemies[i]
             if (e.state != EnemyState.STUNNED) continue
             for (s in 0 until 3) {
-                val ang = timeSec * 6.5f + s * 2.094f
+                val ang = (if (reducedMotion) 0f else timeSec * 6.5f) + s * 2.094f
                 val ox = e.x + cos(ang) * 16f + sx
                 val oy = e.y + 42f + sin(ang) * 5f + sy
                 shapes.color = if (s % 2 == 0) SizzleTheme.ACCENT_WARN else SizzleTheme.TEXT_PRIMARY

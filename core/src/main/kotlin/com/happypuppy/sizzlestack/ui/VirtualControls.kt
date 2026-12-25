@@ -27,24 +27,53 @@ class VirtualControls {
     private var stickKnobX: Float = 0f
     private var stickKnobY: Float = 0f
 
-    private var padCenterX: Float = 112f
-    private var padCenterY: Float = 104f
-    private val padRadius: Float = 78f
+    var padCenterX: Float = 116f
+        private set
+    var padCenterY: Float = 104f
+        private set
+    var padRadius: Float = DEFAULT_PAD_RADIUS
+        private set
 
-    private var puffCenterX: Float = 432f
-    private var puffCenterY: Float = 104f
-    private val puffRadius: Float = 44f
+    var puffCenterX: Float = 434f
+        private set
+    var puffCenterY: Float = 104f
+        private set
+    var puffRadius: Float = DEFAULT_PUFF_RADIUS
+        private set
 
-    fun updateLayout(settings: SizzleSettings, bottomSafeInset: Float) {
-        val cy = (104f + bottomSafeInset).coerceIn(92f, 128f)
+    fun updateLayout(
+        settings: SizzleSettings,
+        bottomSafeInset: Float,
+        leftX: Float = 0f,
+        bottomY: Float = 0f,
+        worldW: Float = SizzleConstants.WORLD_WIDTH,
+    ) {
+        val safeBottom = bottomY + bottomSafeInset.coerceAtLeast(0f)
+        val deckTop = SizzleConstants.DECK_TOP_Y
+        val availH = (deckTop - safeBottom).coerceAtLeast(96f)
+
+        // Keep outer visual D-pad ring (padRadius + 4 u) cleanly inside [safeBottom, deckTop].
+        padRadius = ((availH * 0.5f) - 6f).coerceIn(MIN_PAD_RADIUS, DEFAULT_PAD_RADIUS)
+        puffRadius = ((availH * 0.5f) - 6f).coerceIn(MIN_PUFF_RADIUS, DEFAULT_PUFF_RADIUS)
+
+        val outerPad = padRadius + 4f
+        val minCy = safeBottom + outerPad
+        val maxCy = deckTop - outerPad
+        val cy = if (minCy <= maxCy) {
+            ((safeBottom + deckTop) * 0.5f).coerceIn(minCy, maxCy)
+        } else {
+            (safeBottom + deckTop) * 0.5f
+        }
         padCenterY = cy
         puffCenterY = cy
+
+        val rightX = leftX + worldW
         if (settings.handedness == Handedness.LEFT_DPAD) {
-            padCenterX = 116f
-            puffCenterX = 434f
+            padCenterX = leftX + 116f
+            puffCenterX = rightX - 106f
         } else {
-            padCenterX = 424f
-            puffCenterX = 106f
+            padCenterX = rightX - 116f
+            puffCenterX = leftX + 106f
         }
     }
 
@@ -65,7 +94,8 @@ class VirtualControls {
         wy: Float,
         onSpicePuff: () -> Unit,
     ): Boolean {
-        if (wy > SizzleConstants.DECK_TOP_Y + 8f) return false
+        val touchTopY = maxOf(SizzleConstants.DECK_TOP_Y + 8f, padCenterY + padRadius + 20f)
+        if (wy > touchTopY) return false
 
         val distPuff = hypot(wx - puffCenterX, wy - puffCenterY)
         if (distPuff <= puffRadius + 18f && puffPointer == -1) {
@@ -157,7 +187,7 @@ class VirtualControls {
         // Deck surface chrome panel
         shapes.color = SizzleTheme.SURFACE_HUD
         shapes.rect(leftX, bottomY, worldW, SizzleConstants.DECK_TOP_Y - bottomY)
-        shapes.color = SizzleTheme.BORDER_SUBTLE
+        shapes.color = SizzleTheme.BORDER_CONTROL
         shapes.rect(leftX, SizzleConstants.DECK_TOP_Y - 2f, worldW, 2.5f)
 
         if (settings.controlLayout == ControlLayout.DPAD) {
@@ -169,7 +199,7 @@ class VirtualControls {
         // 88 u circular Spice Puff button
         val canPuff = spicePuffs > 0
         val ringCol = when {
-            !canPuff -> SizzleTheme.BORDER_SUBTLE
+            !canPuff -> SizzleTheme.BORDER_CONTROL
             puffPressed -> SizzleTheme.TEXT_PRIMARY
             else -> SizzleTheme.ACCENT_WARN
         }
@@ -196,21 +226,23 @@ class VirtualControls {
         batch.begin()
         // Spice Shaker icon inside button
         val shaker = sprites.spiceShaker
-        val shH = 50f
+        val shH = 50f * (puffRadius / DEFAULT_PUFF_RADIUS)
         val shW = shH * (shaker.width.toFloat() / shaker.height.toFloat())
         batch.setColor(1f, 1f, 1f, if (canPuff) 1f else 0.4f)
         batch.draw(shaker, puffCenterX - shW * 0.5f, puffCenterY - shH * 0.5f, shW, shH)
         batch.setColor(1f, 1f, 1f, 1f)
 
+        val badgeTextColor = if (canPuff) SizzleTheme.BG_CANVAS else SizzleTheme.TEXT_PRIMARY
         GameUiPrimitives.drawCenteredText(
-            batch, font, layout, "$spicePuffs", bx, by, 0.56f, SizzleTheme.BG_CANVAS,
+            batch, font, layout, "$spicePuffs", bx, by, 0.56f, badgeTextColor,
         )
         batch.end()
     }
 
     private fun drawDpad(shapes: ShapeRenderer) {
-        val arm = 50f
-        val thick = 50f
+        val scale = padRadius / DEFAULT_PAD_RADIUS
+        val arm = 50f * scale
+        val thick = 50f * scale
         val half = thick * 0.5f
         val cx = padCenterX
         val cy = padCenterY
@@ -218,7 +250,7 @@ class VirtualControls {
         // Soft circular base ring
         shapes.color = Color(0.09f, 0.14f, 0.25f, 0.9f)
         shapes.circle(cx, cy, padRadius + 4f, 28)
-        shapes.color = SizzleTheme.BORDER_SUBTLE
+        shapes.color = SizzleTheme.BORDER_CONTROL
         shapes.circle(cx, cy, padRadius, 28)
         shapes.color = SizzleTheme.SURFACE_CARD
         shapes.circle(cx, cy, padRadius - 2f, 28)
@@ -229,30 +261,40 @@ class VirtualControls {
         val lfCol = if (currentDir == MoveDir.LEFT) SizzleTheme.ACCENT_PRIMARY else SizzleTheme.SURFACE_ELEVATED
         val rtCol = if (currentDir == MoveDir.RIGHT) SizzleTheme.ACCENT_PRIMARY else SizzleTheme.SURFACE_ELEVATED
 
-        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - half, cy + half * 0.35f, thick, arm, 10f, upCol)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - half, cy - half * 0.35f - arm, thick, arm, 10f, dnCol)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - half * 0.35f - arm, cy - half, arm, thick, 10f, lfCol)
-        GameUiPrimitives.drawRoundedRectFilled(shapes, cx + half * 0.35f, cy - half, arm, thick, 10f, rtCol)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - half, cy + half * 0.35f, thick, arm, 10f * scale, upCol)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - half, cy - half * 0.35f - arm, thick, arm, 10f * scale, dnCol)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, cx - half * 0.35f - arm, cy - half, arm, thick, 10f * scale, lfCol)
+        GameUiPrimitives.drawRoundedRectFilled(shapes, cx + half * 0.35f, cy - half, arm, thick, 10f * scale, rtCol)
         shapes.color = SizzleTheme.SURFACE_ELEVATED
         shapes.rect(cx - half, cy - half, thick, thick)
 
         // Crisp arrow icons
-        GameUiPrimitives.drawArrowIcon(shapes, cx, cy + 44f, 20f, 0, if (currentDir == MoveDir.UP) SizzleTheme.BG_CANVAS else SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawArrowIcon(shapes, cx, cy - 44f, 20f, 1, if (currentDir == MoveDir.DOWN) SizzleTheme.BG_CANVAS else SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawArrowIcon(shapes, cx - 44f, cy, 20f, 2, if (currentDir == MoveDir.LEFT) SizzleTheme.BG_CANVAS else SizzleTheme.TEXT_PRIMARY)
-        GameUiPrimitives.drawArrowIcon(shapes, cx + 44f, cy, 20f, 3, if (currentDir == MoveDir.RIGHT) SizzleTheme.BG_CANVAS else SizzleTheme.TEXT_PRIMARY)
+        val arrowOffset = 44f * scale
+        val arrowSize = 20f * scale
+        GameUiPrimitives.drawArrowIcon(shapes, cx, cy + arrowOffset, arrowSize, 0, if (currentDir == MoveDir.UP) SizzleTheme.BG_CANVAS else SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawArrowIcon(shapes, cx, cy - arrowOffset, arrowSize, 1, if (currentDir == MoveDir.DOWN) SizzleTheme.BG_CANVAS else SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawArrowIcon(shapes, cx - arrowOffset, cy, arrowSize, 2, if (currentDir == MoveDir.LEFT) SizzleTheme.BG_CANVAS else SizzleTheme.TEXT_PRIMARY)
+        GameUiPrimitives.drawArrowIcon(shapes, cx + arrowOffset, cy, arrowSize, 3, if (currentDir == MoveDir.RIGHT) SizzleTheme.BG_CANVAS else SizzleTheme.TEXT_PRIMARY)
     }
 
     private fun drawThumbstick(shapes: ShapeRenderer) {
+        val scale = padRadius / DEFAULT_PAD_RADIUS
         val cx = padCenterX
         val cy = padCenterY
-        shapes.color = SizzleTheme.BORDER_SUBTLE
+        shapes.color = SizzleTheme.BORDER_CONTROL
         shapes.circle(cx, cy, padRadius, 28)
         shapes.color = SizzleTheme.SURFACE_CARD
         shapes.circle(cx, cy, padRadius - 3f, 28)
         shapes.color = if (dpadPointer != -1) SizzleTheme.ACCENT_PRIMARY else SizzleTheme.SURFACE_ELEVATED
-        shapes.circle(cx + stickKnobX, cy + stickKnobY, 32f, 20)
+        shapes.circle(cx + stickKnobX, cy + stickKnobY, 32f * scale, 20)
         shapes.color = SizzleTheme.TEXT_PRIMARY
-        shapes.circle(cx + stickKnobX, cy + stickKnobY, 10f, 14)
+        shapes.circle(cx + stickKnobX, cy + stickKnobY, 10f * scale, 14)
+    }
+
+    companion object {
+        const val DEFAULT_PAD_RADIUS = 78f
+        const val MIN_PAD_RADIUS = 46f
+        const val DEFAULT_PUFF_RADIUS = 44f
+        const val MIN_PUFF_RADIUS = 36f
     }
 }

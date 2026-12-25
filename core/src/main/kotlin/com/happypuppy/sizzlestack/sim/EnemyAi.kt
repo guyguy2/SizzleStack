@@ -147,13 +147,11 @@ object EnemyAi {
         if (ladder != null) {
             enemy.x = ladder.x
             val movingUp = enemy.dir == MoveDir.UP
+            val prevY = enemy.y
             val nextY = enemy.y + (if (movingUp) 1f else -1f) * climbSpeed * dt
             enemy.walkAnimTime += dt
 
-            // Check if crossing a floor junction along this ladder.
-            val prevFloor = KitchenNavigator.closestFloorIndex(stage, enemy.y)
             enemy.y = nextY.coerceIn(ladder.bottomY, ladder.topY)
-            val currFloor = KitchenNavigator.closestFloorIndex(stage, enemy.y)
 
             val reachedTop = enemy.y >= ladder.topY - 1f
             val reachedBottom = enemy.y <= ladder.bottomY + 1f
@@ -164,19 +162,26 @@ object EnemyAi {
                 enemy.dir = if (tx >= enemy.x) MoveDir.RIGHT else MoveDir.LEFT
                 enemy.facingRight = enemy.dir == MoveDir.RIGHT
                 enemy.lastDecisionKey = -1
-            } else if (currFloor != prevFloor && abs(enemy.y - stage.floorY(currFloor)) < 6f) {
-                val seg = KitchenNavigator.floorSegmentAt(stage, currFloor, enemy.x, margin = 8f)
-                if (seg != null) {
+            } else {
+                // Check if crossing any intermediate floor junction along this ladder.
+                for (f in (ladder.bottomFloor + 1) until ladder.topFloor) {
+                    val fy = stage.floorY(f)
+                    val crossed = (movingUp && prevY < fy && enemy.y >= fy) ||
+                        (!movingUp && prevY > fy && enemy.y <= fy)
+                    if (!crossed) continue
+                    KitchenNavigator.floorSegmentAt(stage, f, enemy.x, margin = 8f) ?: continue
                     val shouldExit = when (enemy.kind) {
-                        EnemyKind.CHILI -> abs(stage.floorY(currFloor) - ty) < 20f
-                        else -> abs(stage.floorY(currFloor) - ty) < 16f && abs(tx - enemy.x) > 12f
+                        EnemyKind.CHILI -> abs(fy - ty) < 20f
+                        else -> abs(fy - ty) < 16f && abs(tx - enemy.x) > 12f
                     }
                     if (shouldExit) {
-                        enemy.y = stage.floorY(currFloor)
-                        enemy.floorIndex = currFloor
+                        enemy.y = fy
+                        enemy.floorIndex = f
                         enemy.onLadder = null
                         enemy.dir = if (tx >= enemy.x) MoveDir.RIGHT else MoveDir.LEFT
                         enemy.facingRight = enemy.dir == MoveDir.RIGHT
+                        enemy.lastDecisionKey = -1
+                        break
                     }
                 }
             }
@@ -184,9 +189,11 @@ object EnemyAi {
         }
 
         // On a catwalk floor: check ladder decision when crossing a ladder X.
+        val seg = KitchenNavigator.floorSegmentAt(stage, enemy.floorIndex, enemy.x, margin = 8f)
         val (minX, maxX) = KitchenNavigator.floorBoundsFor(stage, enemy.floorIndex, enemy.x)
         val wantUp = ty > enemy.y + 24f
         val wantDown = ty < enemy.y - 24f
+        val targetAcrossGap = seg != null && (tx < seg.xStart || tx > seg.xEnd)
 
         if (wantUp || wantDown) {
             val climbDir = if (wantUp) MoveDir.UP else MoveDir.DOWN
@@ -215,26 +222,154 @@ object EnemyAi {
                     }
                 }
             }
+        } else if (targetAcrossGap) {
+            val upLadder = KitchenNavigator.findLadderForClimb(
+                stage = stage,
+                x = enemy.x,
+                floorIndex = enemy.floorIndex,
+                dir = MoveDir.UP,
+                snapTolerance = 8f,
+            )
+            val downLadder = KitchenNavigator.findLadderForClimb(
+                stage = stage,
+                x = enemy.x,
+                floorIndex = enemy.floorIndex,
+                dir = MoveDir.DOWN,
+                snapTolerance = 8f,
+            )
+            val chosenLadder: LadderSpan?
+            val chosenDir: MoveDir
+            if (upLadder != null && downLadder != null) {
+                val upConnects = KitchenNavigator.floorSegmentAt(stage, enemy.floorIndex + 1, upLadder.x, margin = 8f)
+                    ?.let { tx >= it.xStart && tx <= it.xEnd } == true
+                val downConnects = KitchenNavigator.floorSegmentAt(stage, enemy.floorIndex - 1, downLadder.x, margin = 8f)
+                    ?.let { tx >= it.xStart && tx <= it.xEnd } == true
+                if (!upConnects && downConnects) {
+                    chosenLadder = downLadder
+                    chosenDir = MoveDir.DOWN
+                } else {
+                    chosenLadder = upLadder
+                    chosenDir = MoveDir.UP
+                }
+            } else if (upLadder != null) {
+                chosenLadder = upLadder
+                chosenDir = MoveDir.UP
+            } else if (downLadder != null) {
+                chosenLadder = downLadder
+                chosenDir = MoveDir.DOWN
+            } else {
+                chosenLadder = null
+                chosenDir = MoveDir.NONE
+            }
+            if (chosenLadder != null) {
+                enemy.lastDecisionKey = (chosenLadder.x.toInt() shl 4) xor enemy.floorIndex
+                enemy.onLadder = chosenLadder
+                enemy.x = chosenLadder.x
+                enemy.dir = chosenDir
+                return
+            }
         }
 
-        // Choose horizontal direction toward target; turn around cleanly at walls.
-        if (abs(tx - enemy.x) > 8f) {
-            enemy.dir = if (tx > enemy.x) MoveDir.RIGHT else MoveDir.LEFT
+        // Choose horizontal steering target: steer to a reachable ladder when changing floors or crossing gaps.
+        val steerX = when {
+            wantUp || wantDown -> {
+                val climbDir = if (wantUp) MoveDir.UP else MoveDir.DOWN
+                nearestReachableLadderX(stage, enemy.floorIndex, seg, enemy.x, climbDir, enemy.lastDecisionKey)
+                    ?: (if (targetAcrossGap) nearestAnyLadderX(stage, enemy.floorIndex, seg, enemy.x, enemy.lastDecisionKey) else null)
+                    ?: tx
+            }
+            targetAcrossGap -> nearestAnyLadderX(stage, enemy.floorIndex, seg, enemy.x, enemy.lastDecisionKey) ?: tx
+            else -> tx
+        }
+        val steerTol = if (steerX != tx) 2f else 8f
+        if (abs(steerX - enemy.x) > steerTol) {
+            enemy.dir = if (steerX > enemy.x) MoveDir.RIGHT else MoveDir.LEFT
         }
         val sign = if (enemy.dir == MoveDir.RIGHT) 1f else -1f
         val nextX = enemy.x + sign * speed * dt
         if (nextX <= minX) {
             enemy.x = minX
             enemy.dir = MoveDir.RIGHT
+            enemy.lastDecisionKey = -1
         } else if (nextX >= maxX) {
             enemy.x = maxX
             enemy.dir = MoveDir.LEFT
+            enemy.lastDecisionKey = -1
         } else {
             enemy.x = nextX
         }
         enemy.facingRight = enemy.dir == MoveDir.RIGHT
         enemy.y = stage.floorY(enemy.floorIndex)
         enemy.walkAnimTime += dt
+    }
+
+    private fun nearestReachableLadderX(
+        stage: StageDef,
+        floorIndex: Int,
+        seg: FloorSegment?,
+        x: Float,
+        dir: MoveDir,
+        skipDecisionKey: Int,
+    ): Float? {
+        if (dir != MoveDir.UP && dir != MoveDir.DOWN) return null
+        var bestX: Float? = null
+        var bestDist = Float.MAX_VALUE
+        var fallbackX: Float? = null
+        var fallbackDist = Float.MAX_VALUE
+        for (i in stage.ladders.indices) {
+            val l = stage.ladders[i]
+            val canClimb = if (dir == MoveDir.UP) {
+                floorIndex >= l.bottomFloor && floorIndex < l.topFloor
+            } else {
+                floorIndex > l.bottomFloor && floorIndex <= l.topFloor
+            }
+            if (!canClimb) continue
+            if (seg != null && (l.x < seg.xStart || l.x > seg.xEnd)) continue
+            val d = abs(l.x - x)
+            val key = (l.x.toInt() shl 4) xor floorIndex
+            if (key == skipDecisionKey) {
+                if (d < fallbackDist) {
+                    fallbackDist = d
+                    fallbackX = l.x
+                }
+            } else if (d < bestDist) {
+                bestDist = d
+                bestX = l.x
+            }
+        }
+        return bestX ?: fallbackX
+    }
+
+    private fun nearestAnyLadderX(
+        stage: StageDef,
+        floorIndex: Int,
+        seg: FloorSegment?,
+        x: Float,
+        skipDecisionKey: Int,
+    ): Float? {
+        var bestX: Float? = null
+        var bestDist = Float.MAX_VALUE
+        var fallbackX: Float? = null
+        var fallbackDist = Float.MAX_VALUE
+        for (i in stage.ladders.indices) {
+            val l = stage.ladders[i]
+            val canClimb = (floorIndex >= l.bottomFloor && floorIndex < l.topFloor) ||
+                (floorIndex > l.bottomFloor && floorIndex <= l.topFloor)
+            if (!canClimb) continue
+            if (seg != null && (l.x < seg.xStart || l.x > seg.xEnd)) continue
+            val d = abs(l.x - x)
+            val key = (l.x.toInt() shl 4) xor floorIndex
+            if (key == skipDecisionKey) {
+                if (d < fallbackDist) {
+                    fallbackDist = d
+                    fallbackX = l.x
+                }
+            } else if (d < bestDist) {
+                bestDist = d
+                bestX = l.x
+            }
+        }
+        return bestX ?: fallbackX
     }
 
     private fun nearestLadderX(stage: StageDef, x: Float, floorIndex: Int): Float? {

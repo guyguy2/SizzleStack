@@ -132,4 +132,38 @@ class KitchenNavigatorTest {
         KitchenNavigator.updateChefMovement(chef, stage, MoveDir.NONE, GameMode.DELUXE, 1f / 60f)
         assertTrue(chef.x > xAfterPress)
     }
+
+    @Test
+    fun stage4Floor2LadderExitsLandOnOuterBalconiesNotCenterSegment() {
+        val stage = StageCatalog.stageByNumber(4)
+        val leftLadder = stage.ladders.first { it.x == 146f }
+        val leftChef = ChefEntity(
+            x = leftLadder.x,
+            y = stage.floorY(2),
+            floorIndex = 2,
+            onLadder = leftLadder,
+        )
+        KitchenNavigator.updateChefMovement(leftChef, stage, MoveDir.LEFT, GameMode.DELUXE, 1f / 60f)
+        assertNull("Chef should exit left ladder onto floor 2 outer balcony", leftChef.onLadder)
+        assertEquals(2, leftChef.floorIndex)
+        assertTrue(
+            "Chef x=${leftChef.x} should move onto left outer balcony (< 146f), not teleport to center",
+            leftChef.x < 146f,
+        )
+
+        val rightLadder = stage.ladders.first { it.x == 394f }
+        val rightChef = ChefEntity(
+            x = rightLadder.x,
+            y = stage.floorY(2),
+            floorIndex = 2,
+            onLadder = rightLadder,
+        )
+        KitchenNavigator.updateChefMovement(rightChef, stage, MoveDir.RIGHT, GameMode.DELUXE, 1f / 60f)
+        assertNull("Chef should exit right ladder onto floor 2 outer balcony", rightChef.onLadder)
+        assertEquals(2, rightChef.floorIndex)
+        assertTrue(
+            "Chef x=${rightChef.x} should move onto right outer balcony (> 394f), not teleport to center",
+            rightChef.x > 394f,
+        )
+    }
 }

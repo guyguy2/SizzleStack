@@ -27,6 +27,26 @@ class UiIconControlsTest {
     }
 
     @Test
+    fun allIconControlsMapToAtLeast48DpOn360DpAnd411DpPortraitPhones() {
+        val controls = SizzleUiControls.controlsForDefaultPortrait()
+        for (phoneWidthDp in listOf(360f, 411f)) {
+            val dpPerUnit = phoneWidthDp / SizzleUiControls.WORLD_WIDTH
+            for (c in controls) {
+                val widthDp = c.bounds.w * dpPerUnit
+                val heightDp = c.bounds.h * dpPerUnit
+                assertTrue(
+                    "${c.id} width ${"%.1f".format(widthDp)}dp < 48dp on ${phoneWidthDp}dp phone",
+                    widthDp >= 48f - 0.01f,
+                )
+                assertTrue(
+                    "${c.id} height ${"%.1f".format(heightDp)}dp < 48dp on ${phoneWidthDp}dp phone",
+                    heightDp >= 48f - 0.01f,
+                )
+            }
+        }
+    }
+
+    @Test
     fun controlsOnSameScreenDoNotOverlapAndRespect8uGap() {
         val byScreen = SizzleUiControls.controlsForDefaultPortrait().groupBy { it.screen }
         for ((screen, controls) in byScreen) {

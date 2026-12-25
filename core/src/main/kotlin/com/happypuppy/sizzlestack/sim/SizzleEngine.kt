@@ -365,6 +365,12 @@ class SizzleEngine(
         chef.invulnTimer = SizzleConstants.SPAWN_INVULN_SECONDS
         chef.bufferedDir = MoveDir.NONE
         chef.bufferedDirTimer = 0f
+        for (i in ingredients.indices) {
+            val ing = ingredients[i]
+            ing.riderIds.clear()
+            ing.ridersCount = 0
+            ing.dropGraceTimer = 0f
+        }
         resetEnemiesToDoors(initialStagger = false)
     }
 

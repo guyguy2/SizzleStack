@@ -10,13 +10,23 @@ import kotlin.math.abs
 object KitchenNavigator {
 
     fun floorSegmentAt(stage: StageDef, floorIndex: Int, x: Float, margin: Float = 2f): FloorSegment? {
+        var closest: FloorSegment? = null
+        var closestDist = Float.MAX_VALUE
         for (i in stage.floors.indices) {
             val seg = stage.floors[i]
-            if (seg.floorIndex == floorIndex && x >= seg.xStart - margin && x <= seg.xEnd + margin) {
+            if (seg.floorIndex != floorIndex) continue
+            if (x >= seg.xStart && x <= seg.xEnd) {
                 return seg
             }
+            if (x >= seg.xStart - margin && x <= seg.xEnd + margin) {
+                val dist = if (x < seg.xStart) seg.xStart - x else x - seg.xEnd
+                if (dist < closestDist) {
+                    closestDist = dist
+                    closest = seg
+                }
+            }
         }
-        return null
+        return closest
     }
 
     fun floorBoundsFor(stage: StageDef, floorIndex: Int, x: Float): Pair<Float, Float> {
@@ -32,16 +42,9 @@ object KitchenNavigator {
         x2: Float,
         margin: Float = 10f,
     ): Boolean {
-        for (i in stage.floors.indices) {
-            val seg = stage.floors[i]
-            if (seg.floorIndex == floorIndex &&
-                x1 >= seg.xStart - margin && x1 <= seg.xEnd + margin &&
-                x2 >= seg.xStart - margin && x2 <= seg.xEnd + margin
-            ) {
-                return true
-            }
-        }
-        return false
+        val seg1 = floorSegmentAt(stage, floorIndex, x1, margin) ?: return false
+        val seg2 = floorSegmentAt(stage, floorIndex, x2, margin) ?: return false
+        return seg1 == seg2
     }
 
     fun findLadderForClimb(
@@ -87,6 +90,7 @@ object KitchenNavigator {
             val seg = stage.floors[i]
             val distY = abs(y - seg.y)
             if (distY > bestDist) continue
+            if (seg != floorSegmentAt(stage, seg.floorIndex, x, margin = 6f)) continue
             val canWalkDir = if (exitDir == MoveDir.LEFT) {
                 x >= seg.xStart && x <= seg.xEnd + 6f && x > seg.xStart + 4f
             } else {

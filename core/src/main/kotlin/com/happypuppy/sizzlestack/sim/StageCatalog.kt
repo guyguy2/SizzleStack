@@ -213,8 +213,8 @@ object StageCatalog {
         val floors = listOf(
             floor(ys, 0, 20f, 520f),
             floor(ys, 1, 20f, 520f),
-            floor(ys, 2, 150f, 390f),
             floor(ys, 2, 20f, 146f),
+            floor(ys, 2, 150f, 390f),
             floor(ys, 2, 394f, 520f),
             floor(ys, 3, 20f, 520f),
             floor(ys, 4, 20f, 260f),

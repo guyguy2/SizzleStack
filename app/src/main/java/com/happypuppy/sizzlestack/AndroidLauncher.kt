@@ -46,6 +46,7 @@ class AndroidLauncher : AndroidApplication() {
     @Volatile private var cachedBottomInsetPx: Float = 0f
     @Volatile private var hasAppliedInsets: Boolean = false
     @Volatile private var firstFrameRendered: Boolean = false
+    @Volatile private var cachedSystemReducedMotion: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -79,10 +80,12 @@ class AndroidLauncher : AndroidApplication() {
             useImmersiveMode = true
         }
 
+        cachedSystemReducedMotion = readSystemReducedMotion()
+
         val bridge = PlatformBridge(
             hapticDriver = AndroidHapticDriver(applicationContext),
             safeInsetsPxProvider = { readWindowSafeInsetsPx() },
-            systemReducedMotionProvider = { readSystemReducedMotion() },
+            systemReducedMotionProvider = { cachedSystemReducedMotion },
             appVersionName = BuildConfig.VERSION_NAME,
             appVersionCode = BuildConfig.VERSION_CODE,
             rateAppSubtitle = getString(R.string.rate_app_subtitle),
@@ -94,19 +97,20 @@ class AndroidLauncher : AndroidApplication() {
 
         initialize(SizzleGdxGame(bridge = bridge), config)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val decorView = window.decorView
-            decorView.setOnApplyWindowInsetsListener { view, windowInsets ->
-                val insets = windowInsets.getInsets(
-                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
-                )
-                cachedTopInsetPx = insets.top.toFloat()
-                cachedBottomInsetPx = insets.bottom.toFloat()
-                hasAppliedInsets = true
-                view.onApplyWindowInsets(windowInsets)
-            }
-            decorView.requestApplyInsets()
+        val decorView = window.decorView
+        decorView.setOnApplyWindowInsetsListener { view, windowInsets ->
+            val (topPx, bottomPx) = extractSafeInsetsPx(windowInsets)
+            cachedTopInsetPx = topPx
+            cachedBottomInsetPx = bottomPx
+            hasAppliedInsets = true
+            view.onApplyWindowInsets(windowInsets)
         }
+        decorView.requestApplyInsets()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        cachedSystemReducedMotion = readSystemReducedMotion()
     }
 
     private fun openPlayStore() {
@@ -137,14 +141,32 @@ class AndroidLauncher : AndroidApplication() {
 
     private fun readWindowSafeInsetsPx(): Pair<Float, Float> {
         if (hasAppliedInsets) return cachedTopInsetPx to cachedBottomInsetPx
+        val rootInsets = window?.decorView?.rootWindowInsets ?: return 0f to 0f
+        return extractSafeInsetsPx(rootInsets)
+    }
+
+    private fun extractSafeInsetsPx(windowInsets: WindowInsets): Pair<Float, Float> {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val rootInsets = window?.decorView?.rootWindowInsets ?: return 0f to 0f
-            val insets = rootInsets.getInsets(
+            val insets = windowInsets.getInsets(
                 WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
             )
             return insets.top.toFloat() to insets.bottom.toFloat()
         }
-        return 0f to 0f
+        @Suppress("DEPRECATION")
+        val sysTop = windowInsets.systemWindowInsetTop
+        @Suppress("DEPRECATION")
+        val sysBottom = windowInsets.systemWindowInsetBottom
+        val topPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            maxOf(sysTop, windowInsets.displayCutout?.safeInsetTop ?: 0)
+        } else {
+            sysTop
+        }
+        val bottomPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            maxOf(sysBottom, windowInsets.displayCutout?.safeInsetBottom ?: 0)
+        } else {
+            sysBottom
+        }
+        return topPx.toFloat() to bottomPx.toFloat()
     }
 
     private fun readSystemReducedMotion(): Boolean {

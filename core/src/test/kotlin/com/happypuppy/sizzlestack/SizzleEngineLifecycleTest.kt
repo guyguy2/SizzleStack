@@ -1,12 +1,14 @@
 package com.happypuppy.sizzlestack
 
 import com.happypuppy.sizzlestack.sim.ApronTheme
+import com.happypuppy.sizzlestack.sim.BurgerPhysics
 import com.happypuppy.sizzlestack.sim.ControlLayout
 import com.happypuppy.sizzlestack.sim.EnemyState
 import com.happypuppy.sizzlestack.sim.GameMode
 import com.happypuppy.sizzlestack.sim.GamePhase
 import com.happypuppy.sizzlestack.sim.Handedness
 import com.happypuppy.sizzlestack.sim.IngredientState
+import com.happypuppy.sizzlestack.sim.SimEvent
 import com.happypuppy.sizzlestack.sim.SizzleConstants
 import com.happypuppy.sizzlestack.sim.SizzleEngine
 import com.happypuppy.sizzlestack.sim.SizzleSaveCodec
@@ -14,6 +16,7 @@ import com.happypuppy.sizzlestack.sim.SizzleSaveData
 import com.happypuppy.sizzlestack.sim.SizzleSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -120,5 +123,51 @@ class SizzleEngineLifecycleTest {
         assertEquals(GameMode.DELUXE, fallback.settings.mode)
         assertTrue(fallback.settings.soundEnabled)
         assertFalse(fallback.settings.reducedMotion)
+    }
+
+    @Test
+    fun lifeLossDuringMidAirRideDownDoesNotEliminateResetEnemyOrAwardPhantomBonus() {
+        val engine = SizzleEngine()
+        engine.startNewRun()
+        engine.chef.invulnTimer = 0f
+
+        val topIng = engine.ingredients.first { it.column == 0 && it.floorIndex == 3 }
+        val rider = engine.enemies[0]
+        assertEquals(1, rider.id)
+        rider.state = EnemyState.ACTIVE
+        rider.onLadder = null
+        rider.x = topIng.x
+        rider.y = topIng.y
+        rider.floorIndex = topIng.floorIndex
+
+        BurgerPhysics.detachIngredient(topIng, engine.enemies, cascadeTriggered = false, events = engine.pendingEvents)
+        assertEquals(IngredientState.FALLING, topIng.state)
+        assertTrue("Enemy 1 should be riding the falling ingredient", topIng.riderIds.contains(1))
+
+        val killer = engine.enemies[1]
+        assertEquals(2, killer.id)
+        killer.state = EnemyState.ACTIVE
+        killer.onLadder = null
+        killer.x = engine.chef.x
+        killer.y = engine.chef.y
+        killer.floorIndex = engine.chef.floorIndex
+
+        engine.drainEvents(mutableListOf())
+
+        val events = mutableListOf<SimEvent>()
+        repeat(180) {
+            engine.stepFixed(SizzleConstants.FIXED_STEP)
+            engine.drainEvents(events)
+        }
+
+        assertTrue(
+            "Life loss during mid-air ride-down must not award phantom RideDownBonus",
+            events.none { it is SimEvent.RideDownBonus },
+        )
+        assertNotEquals(
+            "Reset enemy 1 must not be eliminated into RESPAWNING by stale riderId",
+            EnemyState.RESPAWNING,
+            engine.enemies.first { it.id == 1 }.state,
+        )
     }
 }

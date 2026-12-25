@@ -29,6 +29,7 @@ import com.happypuppy.sizzlestack.sim.SizzleSaveCodec
 import com.happypuppy.sizzlestack.sim.SizzleSaveData
 import com.happypuppy.sizzlestack.ui.SizzleHudAndModals
 import com.happypuppy.sizzlestack.ui.SizzleTheme
+import com.happypuppy.sizzlestack.ui.SizzleUiControls
 import com.happypuppy.sizzlestack.ui.StartupSplashController
 import com.happypuppy.sizzlestack.ui.VirtualControls
 
@@ -58,6 +59,7 @@ class SizzleGdxGame(
     private var modalScreen: ModalScreen = ModalScreen.NONE
     private var firstFrameNotified = false
     private var lastSavedHighScore = -1
+    private var catchingBackKey: Boolean? = null
 
     override fun create() {
         viewport = ExtendViewport(SizzleConstants.WORLD_WIDTH, SizzleConstants.WORLD_HEIGHT)
@@ -68,9 +70,6 @@ class SizzleGdxGame(
 
         prefs = Gdx.app.getPreferences(PREFS_NAME)
         val saved = SizzleSaveCodec.decode(prefs.getString(PREFS_KEY_DATA, null))
-        if (bridge.systemReducedMotionProvider()) {
-            saved.settings.reducedMotion = true
-        }
         lastSavedHighScore = saved.highScore
 
         engine = SizzleEngine(settings = saved.settings, initialHighScore = saved.highScore)
@@ -80,17 +79,27 @@ class SizzleGdxGame(
         controls = VirtualControls()
         hud = SizzleHudAndModals(sprites, bridge)
 
-        Gdx.input.setCatchKey(Input.Keys.BACK, true)
+        syncBackCatchKey()
         Gdx.input.inputProcessor = SizzleInputAdapter()
     }
 
     override fun resize(width: Int, height: Int) {
-        viewport.update(width, height, true)
+        viewport.update(width, height, false)
+        viewport.camera.position.set(
+            SizzleConstants.WORLD_WIDTH * 0.5f,
+            SizzleConstants.WORLD_HEIGHT * 0.5f,
+            0f,
+        )
+        viewport.camera.update()
     }
 
     override fun render() {
         val rawDt = Gdx.graphics.deltaTime.coerceIn(0f, SizzleConstants.MAX_DT)
-        val effectiveReducedMotion = engine.settings.reducedMotion || bridge.systemReducedMotionProvider()
+        val systemReducedMotion = bridge.systemReducedMotionProvider()
+        val effectiveReducedMotion = SizzleUiControls.resolveEffectiveReducedMotion(
+            engine.settings.reducedMotion,
+            systemReducedMotion,
+        )
 
         if (!firstFrameNotified) {
             firstFrameNotified = true
@@ -106,9 +115,9 @@ class SizzleGdxGame(
         val (topInsetPx, bottomInsetPx) = bridge.safeInsetsPxProvider()
         val pxToWorld = if (Gdx.graphics.height > 0) worldH / Gdx.graphics.height.toFloat() else 1f
         val topInset = (topInsetPx * pxToWorld).coerceIn(0f, 96f)
-        val bottomInset = (bottomInsetPx * pxToWorld).coerceIn(0f, 64f)
+        val bottomInset = (bottomInsetPx * pxToWorld).coerceIn(0f, 96f)
 
-        controls.updateLayout(engine.settings, bottomInset)
+        controls.updateLayout(engine.settings, bottomInset, leftX, bottomY, worldW)
 
         // Update keyboard input while actively playing without modals
         if (!splash.isActive && modalScreen == ModalScreen.NONE && engine.phase == GamePhase.PLAYING) {
@@ -121,6 +130,8 @@ class SizzleGdxGame(
         } else if (modalScreen == ModalScreen.NONE) {
             engine.step(rawDt)
         }
+
+        syncBackCatchKey()
 
         // Drain simulation events -> audio, popups, shake
         engine.drainEvents(eventBuffer)
@@ -155,12 +166,20 @@ class SizzleGdxGame(
             return
         }
 
-        renderer.renderWorld(batch, shapes, font, layout, engine, leftX, bottomY, worldW, worldH)
+        renderer.renderWorld(batch, shapes, font, layout, engine, leftX, bottomY, worldW, worldH, effectiveReducedMotion)
         controls.render(shapes, batch, font, layout, sprites, engine.settings, engine.spicePuffs, leftX, bottomY, worldW)
         hud.renderHud(shapes, batch, font, layout, engine, leftX, topY, worldW, topInset)
 
         if (modalScreen != ModalScreen.NONE || engine.phase != GamePhase.PLAYING) {
-            hud.renderOverlay(shapes, batch, font, layout, engine, modalScreen, leftX, bottomY, worldW, worldH)
+            hud.renderOverlay(shapes, batch, font, layout, engine, modalScreen, leftX, bottomY, worldW, worldH, systemReducedMotion)
+        }
+    }
+
+    private fun syncBackCatchKey() {
+        val shouldCatch = SizzleUiControls.shouldInterceptBack(splash.isActive, modalScreen, engine.phase)
+        if (catchingBackKey != shouldCatch) {
+            catchingBackKey = shouldCatch
+            Gdx.input.setCatchKey(Input.Keys.BACK, shouldCatch)
         }
     }
 
@@ -214,8 +233,9 @@ class SizzleGdxGame(
                 return false
             }
             if (keycode == Input.Keys.BACK || keycode == Input.Keys.ESCAPE) {
-                handleBack()
-                return true
+                val handled = handleBack()
+                syncBackCatchKey()
+                return handled
             }
             if (keycode == Input.Keys.SPACE || keycode == Input.Keys.ENTER) {
                 if (modalScreen == ModalScreen.NONE && engine.phase == GamePhase.PLAYING) {
@@ -284,19 +304,25 @@ class SizzleGdxGame(
         }
     }
 
-    private fun handleBack() {
-        when {
-            modalScreen == ModalScreen.RESET_CONFIRM -> modalScreen = ModalScreen.SETTINGS
-            modalScreen == ModalScreen.ABOUT -> modalScreen = ModalScreen.SETTINGS
-            modalScreen == ModalScreen.SETTINGS -> modalScreen = ModalScreen.NONE
+    private fun handleBack(): Boolean {
+        val transitioned = when {
+            modalScreen == ModalScreen.RESET_CONFIRM -> { modalScreen = ModalScreen.SETTINGS; true }
+            modalScreen == ModalScreen.ABOUT -> { modalScreen = ModalScreen.SETTINGS; true }
+            modalScreen == ModalScreen.SETTINGS -> { modalScreen = ModalScreen.NONE; true }
             engine.phase == GamePhase.PLAYING -> {
                 controls.resetPointers()
                 engine.pause()
+                true
             }
-            engine.phase == GamePhase.PAUSED -> engine.resume()
-            engine.phase == GamePhase.GAME_OVER -> engine.returnToMenu()
+            engine.phase == GamePhase.PAUSED -> { engine.resume(); true }
+            engine.phase == GamePhase.GAME_OVER -> { engine.returnToMenu(); true }
+            else -> false
         }
-        audio.playUiTap()
+        if (transitioned) {
+            audio.playUiTap()
+            return true
+        }
+        return engine.phase == GamePhase.STAGE_CLEAR
     }
 
     private fun handleOverlayTap(wx: Float, wy: Float) {
@@ -367,7 +393,13 @@ class SizzleGdxGame(
                     hud.sfxToggleBtn.contains(wx, wy) -> { s.soundEnabled = !s.soundEnabled; saveState(); audio.playUiTap() }
                     hud.bgmToggleBtn.contains(wx, wy) -> { s.musicEnabled = !s.musicEnabled; saveState(); audio.playUiTap() }
                     hud.hapToggleBtn.contains(wx, wy) -> { s.hapticsEnabled = !s.hapticsEnabled; saveState(); audio.playUiTap() }
-                    hud.rmToggleBtn.contains(wx, wy) -> { s.reducedMotion = !s.reducedMotion; saveState(); audio.playUiTap() }
+                    hud.rmToggleBtn.contains(wx, wy) -> {
+                        if (!bridge.systemReducedMotionProvider()) {
+                            s.reducedMotion = !s.reducedMotion
+                            saveState()
+                            audio.playUiTap()
+                        }
+                    }
                     hud.modeBtn.contains(wx, wy) -> {
                         s.mode = if (s.mode == GameMode.DELUXE) GameMode.CLASSIC else GameMode.DELUXE
                         saveState(); audio.playUiTap()

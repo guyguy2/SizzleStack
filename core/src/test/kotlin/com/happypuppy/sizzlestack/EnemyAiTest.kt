@@ -7,10 +7,13 @@ import com.happypuppy.sizzlestack.sim.EnemyKind
 import com.happypuppy.sizzlestack.sim.EnemyState
 import com.happypuppy.sizzlestack.sim.IngredientEntity
 import com.happypuppy.sizzlestack.sim.IngredientKind
+import com.happypuppy.sizzlestack.sim.MoveDir
 import com.happypuppy.sizzlestack.sim.SizzleConstants
 import com.happypuppy.sizzlestack.sim.StageCatalog
+import kotlin.math.abs
 import kotlin.math.hypot
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,6 +62,83 @@ class EnemyAiTest {
     fun mustardIsFasterThanPretzel() {
         assertTrue(
             EnemyAi.baseSpeedFor(EnemyKind.MUSTARD, 1, 4) > EnemyAi.baseSpeedFor(EnemyKind.PRETZEL, 1, 4)
+        )
+    }
+
+    @Test
+    fun enemyExitsMultiFloorLadderOntoIntermediateFloor() {
+        val stage = StageCatalog.stageByNumber(1)
+        val ladder = stage.ladders.first { it.x == 270f && it.bottomFloor == 0 && it.topFloor == 4 }
+        val chef = ChefEntity(x = 84f, y = stage.floorY(2), floorIndex = 2)
+        val enemy = EnemyEntity(
+            id = 1,
+            kind = EnemyKind.PRETZEL,
+            x = ladder.x,
+            y = stage.floorY(3),
+            floorIndex = 3,
+            onLadder = ladder,
+            dir = MoveDir.DOWN,
+            state = EnemyState.ACTIVE,
+        )
+
+        repeat(180) {
+            if (enemy.onLadder == null) return@repeat
+            EnemyAi.updateEnemy(enemy, stage, chef, emptyList(), shift = 1, dt = SizzleConstants.FIXED_STEP)
+        }
+
+        assertNull("Enemy should exit ladder onto intermediate floor 2", enemy.onLadder)
+        assertEquals(2, enemy.floorIndex)
+        assertTrue(
+            "Enemy y=${enemy.y} should match floor 2 y=${stage.floorY(2)}",
+            abs(enemy.y - stage.floorY(2)) < 1f,
+        )
+    }
+
+    @Test
+    fun enemySteersToReachableLadderInsteadOfOscillatingMidCatwalk() {
+        val stage = StageCatalog.stageByNumber(1)
+        val chef = ChefEntity(x = 84f, y = stage.floorY(0), floorIndex = 0)
+        val enemy = EnemyEntity(
+            id = 1,
+            kind = EnemyKind.PRETZEL,
+            x = 84f,
+            y = stage.floorY(4),
+            floorIndex = 4,
+            state = EnemyState.ACTIVE,
+        )
+
+        repeat(120) {
+            if (enemy.onLadder != null || enemy.floorIndex < 4) return@repeat
+            EnemyAi.updateEnemy(enemy, stage, chef, emptyList(), shift = 1, dt = SizzleConstants.FIXED_STEP)
+        }
+
+        assertTrue(
+            "Enemy should board a ladder instead of oscillating mid-catwalk (x=${enemy.x}, floor=${enemy.floorIndex}, ladder=${enemy.onLadder})",
+            enemy.onLadder != null || enemy.floorIndex < 4,
+        )
+    }
+
+    @Test
+    fun enemyDoesNotPinAgainstSplitFloorGap() {
+        val stage = StageCatalog.stageByNumber(2)
+        val chef = ChefEntity(x = 400f, y = stage.floorY(1), floorIndex = 1)
+        val enemy = EnemyEntity(
+            id = 1,
+            kind = EnemyKind.PRETZEL,
+            x = 240f,
+            y = stage.floorY(1),
+            floorIndex = 1,
+            state = EnemyState.ACTIVE,
+        )
+
+        repeat(180) {
+            if (enemy.onLadder != null || enemy.floorIndex != 1 || enemy.x > 260f) return@repeat
+            EnemyAi.updateEnemy(enemy, stage, chef, emptyList(), shift = 1, dt = SizzleConstants.FIXED_STEP)
+        }
+
+        assertTrue(
+            "Enemy should climb a ladder or cross gap instead of pinning at maxX=254 (x=${enemy.x}, floor=${enemy.floorIndex}, ladder=${enemy.onLadder})",
+            enemy.onLadder != null || enemy.floorIndex != 1 || enemy.x > 260f,
         )
     }
 }
