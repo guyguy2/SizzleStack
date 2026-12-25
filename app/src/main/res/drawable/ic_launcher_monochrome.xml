@@ -4,19 +4,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Top sesame bun dome -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M31,45C31,34 40.8,27 54,27C67.2,27 77,34 77,45Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,49 C34,37 43,34 54,34 C65,34 74,37 74,49 Z" />
+    <!-- Patty + wavy lettuce/cheese bar -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M28,48h52v5.5h-52z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M33,53 H75 C77,53 78,54.5 78,56.5 C78,58.5 77,60 75,60 H33 C31,60 30,58.5 30,56.5 C30,54.5 31,53 33,53 Z" />
+    <!-- Bottom toasted bun -->
     <path
-        android:fillColor="#000000"
-        android:pathData="M29,56.5h50v7h-50z" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M31,66.5h46v5c0,2.5 -3,4.5 -6,4.5H37c-3,0 -6,-2 -6,-4.5z" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M25,77.5h58v2.5h-58z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M35,64 H73 C73,70 69,73 63,73 H45 C39,73 35,70 35,64 Z" />
 </vector>
