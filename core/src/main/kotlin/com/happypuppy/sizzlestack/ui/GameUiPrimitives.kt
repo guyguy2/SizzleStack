@@ -258,14 +258,119 @@ object GameUiPrimitives {
         shapes.circle(cx, cy, inner * 0.58f, 10)
     }
 
-    fun drawRestartIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, color: Color) {
+    fun drawRestartIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        size: Float,
+        color: Color,
+        bgCutout: Color = SizzleTheme.SURFACE_ELEVATED,
+    ) {
         val r = size * 0.36f
         shapes.color = color
         shapes.circle(cx, cy, r, 14)
-        shapes.color = SizzleTheme.SURFACE_ELEVATED
+        shapes.color = bgCutout
         shapes.circle(cx, cy, r * 0.62f, 12)
         shapes.rect(cx - r * 0.15f, cy, r * 1.1f, r * 1.1f)
         shapes.color = color
         shapes.triangle(cx + r * 0.15f, cy + r * 0.9f, cx + r * 0.95f, cy + r * 0.35f, cx + r * 0.15f, cy + r * 0.2f)
+    }
+
+    fun drawInfoIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        size: Float,
+        color: Color,
+        bgCutout: Color = SizzleTheme.SURFACE_ELEVATED,
+    ) {
+        val r = size * 0.48f
+        shapes.color = color
+        shapes.circle(cx, cy, r, 20)
+        shapes.color = bgCutout
+        shapes.circle(cx, cy, r * 0.78f, 18)
+        shapes.color = color
+        shapes.circle(cx, cy + r * 0.40f, r * 0.15f, 10)
+        drawRoundedRectFilled(
+            shapes,
+            cx - r * 0.13f,
+            cy - r * 0.52f,
+            r * 0.26f,
+            r * 0.70f,
+            r * 0.11f,
+            color,
+        )
+    }
+
+    fun drawBackArrowIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, color: Color) {
+        val s = size * 0.44f
+        val thick = (size * 0.13f).coerceAtLeast(2.2f)
+        shapes.color = color
+        drawThickLine(shapes, cx - s * 0.68f, cy, cx + s * 0.88f, cy, thick)
+        drawThickLine(shapes, cx - s * 0.82f, cy, cx - s * 0.08f, cy + s * 0.68f, thick)
+        drawThickLine(shapes, cx - s * 0.82f, cy, cx - s * 0.08f, cy - s * 0.68f, thick)
+        shapes.circle(cx - s * 0.82f, cy, thick * 0.5f, 8)
+        shapes.circle(cx + s * 0.88f, cy, thick * 0.5f, 8)
+    }
+
+    fun drawHomeIcon(
+        shapes: ShapeRenderer,
+        cx: Float,
+        cy: Float,
+        size: Float,
+        color: Color,
+        bgCutout: Color = SizzleTheme.SURFACE_ELEVATED,
+    ) {
+        val s = size * 0.46f
+        shapes.color = color
+        // Gabled roof
+        shapes.triangle(
+            cx - s * 1.12f, cy + s * 0.04f,
+            cx + s * 1.12f, cy + s * 0.04f,
+            cx, cy + s * 0.98f,
+        )
+        // House body
+        drawRoundedRectFilled(
+            shapes,
+            cx - s * 0.78f,
+            cy - s * 0.88f,
+            s * 1.56f,
+            s * 1.02f,
+            s * 0.16f,
+            color,
+        )
+        // Recessed doorway cutout
+        drawRoundedRectFilled(
+            shapes,
+            cx - s * 0.26f,
+            cy - s * 0.90f,
+            s * 0.52f,
+            s * 0.62f,
+            s * 0.11f,
+            bgCutout,
+        )
+    }
+
+    fun drawCloseIcon(shapes: ShapeRenderer, cx: Float, cy: Float, size: Float, color: Color) {
+        val d = size * 0.32f
+        val thick = (size * 0.13f).coerceAtLeast(2.2f)
+        shapes.color = color
+        drawThickLine(shapes, cx - d, cy - d, cx + d, cy + d, thick)
+        drawThickLine(shapes, cx - d, cy + d, cx + d, cy - d, thick)
+        shapes.circle(cx - d, cy - d, thick * 0.5f, 8)
+        shapes.circle(cx + d, cy + d, thick * 0.5f, 8)
+        shapes.circle(cx - d, cy + d, thick * 0.5f, 8)
+        shapes.circle(cx + d, cy - d, thick * 0.5f, 8)
+    }
+
+    private fun drawThickLine(shapes: ShapeRenderer, x1: Float, y1: Float, x2: Float, y2: Float, thickness: Float) {
+        val dx = x2 - x1
+        val dy = y2 - y1
+        val len = kotlin.math.sqrt(dx * dx + dy * dy)
+        if (len < 1e-4f) return
+        val nx = -dy / len * (thickness * 0.5f)
+        val ny = dx / len * (thickness * 0.5f)
+        shapes.triangle(x1 - nx, y1 - ny, x1 + nx, y1 + ny, x2 + nx, y2 + ny)
+        shapes.triangle(x1 - nx, y1 - ny, x2 + nx, y2 + ny, x2 - nx, y2 - ny)
     }
 }

@@ -394,7 +394,7 @@ class SizzleGdxGame(
                 when {
                     hud.privacyBtn.contains(wx, wy) -> { audio.playUiTap(); bridge.onOpenPrivacyPolicy() }
                     hud.rateBtn.contains(wx, wy) -> { audio.playUiTap(); bridge.onRateApp() }
-                    hud.closeModalBtn.contains(wx, wy) -> { audio.playUiTap(); modalScreen = ModalScreen.SETTINGS }
+                    hud.closeModalBtn.contains(wx, wy) || hud.aboutTopCloseBtn.contains(wx, wy) -> { audio.playUiTap(); modalScreen = ModalScreen.SETTINGS }
                 }
             }
             ModalScreen.RESET_CONFIRM -> {
